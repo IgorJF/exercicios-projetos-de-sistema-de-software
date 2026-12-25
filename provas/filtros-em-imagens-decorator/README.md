@@ -1,4 +1,4 @@
-# Prova 2025: filtros em imagens
+# Filtros em imagens
 
 Brilho, azul, pixelar, espelhar e rotacionar combinados.
 

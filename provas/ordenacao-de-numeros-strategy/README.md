@@ -1,6 +1,6 @@
-# Prova 2025-2: autenticação e autorização
+# Ordenação de números
 
-Autenticação com hash (com e sem salt) e controle de permissão.
+Ordenação por bolha ou inserção, trocável em execução.
 
 - **Disciplina:** Projeto de Sistemas de Software (UFES, 2026-2)
 - **Padrão ou conceito:** Strategy
@@ -9,5 +9,5 @@ Autenticação com hash (com e sem salt) e controle de permissão.
 
 Projeto Java (Maven). Abra a pasta na IDE e execute a classe principal:
 
-- `br.ufes.prova20252.Prova20252`
+- `br.ufes.prova20262.Prova20262`
 

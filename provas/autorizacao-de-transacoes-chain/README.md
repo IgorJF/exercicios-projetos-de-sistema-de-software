@@ -1,6 +1,6 @@
-# Autorização de transações (solução de prova)
+# Autorização de transações
 
-Transações passam por tratadores de regra.
+Regras de saldo, valor máximo e bloqueio judicial em sequência.
 
 - **Disciplina:** Projeto de Sistemas de Software (UFES, 2026-2)
 - **Padrão ou conceito:** Chain of Responsibility
@@ -9,5 +9,5 @@ Transações passam por tratadores de regra.
 
 Projeto Java (Maven). Abra a pasta na IDE e execute a classe principal:
 
-- `br.ufes.autorizacao.Principal`
+- `br.ufes.prova20232.Prova20232`
 

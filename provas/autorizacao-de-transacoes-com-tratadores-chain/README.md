@@ -1,6 +1,6 @@
-# Prova 2023-2: autorização de transações
+# Autorização de transações com tratadores
 
-Regras de saldo, valor máximo e bloqueio judicial em sequência.
+Transações passam por tratadores de regra.
 
 - **Disciplina:** Projeto de Sistemas de Software (UFES, 2026-2)
 - **Padrão ou conceito:** Chain of Responsibility
@@ -9,5 +9,5 @@ Regras de saldo, valor máximo e bloqueio judicial em sequência.
 
 Projeto Java (Maven). Abra a pasta na IDE e execute a classe principal:
 
-- `br.ufes.prova20232.Prova20232`
+- `br.ufes.autorizacao.Principal`
 

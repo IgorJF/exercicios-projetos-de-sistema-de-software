@@ -37,13 +37,13 @@ Exercícios e provas da disciplina (UFES, 2026-2). Cada pasta leva o nome do pro
 
 | Projeto | Padrão ou conceito |
 |---|---|
-| [Prova 2023-2: autorização de transações](provas/2023-2-autorizacao-de-transacoes) | Chain of Responsibility |
-| [Prova 2024-2: impostos por categoria](provas/2024-2-impostos-por-categoria-de-produto) | Strategy, Singleton |
-| [Prova 2025: filtros em imagens](provas/2025-filtros-em-imagens-decorator) | Decorator |
-| [Prova 2025-2: autenticação e autorização](provas/2025-2-autenticacao-com-hash-de-senha) | Strategy |
-| [Prova 2026-1: autorização de transações](provas/2026-1-autorizacao-de-transacoes-strategy) | Strategy |
-| [Prova 2026-2: ordenação de números](provas/2026-2-ordenacao-de-numeros-strategy) | Strategy |
-| [Autorização de transações (solução de prova)](provas/autorizacao-de-transacoes-chain) | Chain of Responsibility |
+| [Autorização de transações](provas/autorizacao-de-transacoes-chain) | Chain of Responsibility |
+| [Impostos por categoria de produto](provas/impostos-por-categoria-de-produto-strategy) | Strategy, Singleton |
+| [Filtros em imagens](provas/filtros-em-imagens-decorator) | Decorator |
+| [Autenticação e autorização com hash de senha](provas/autenticacao-com-hash-de-senha-strategy) | Strategy |
+| [Autorização de transações com regras intercambiáveis](provas/autorizacao-de-transacoes-strategy) | Strategy |
+| [Ordenação de números](provas/ordenacao-de-numeros-strategy) | Strategy |
+| [Autorização de transações com tratadores](provas/autorizacao-de-transacoes-com-tratadores-chain) | Chain of Responsibility |
 | [Estatísticas georreferenciadas, solução 1](provas/estatisticas-georreferenciadas-strategy/solucao-1) | Strategy |
 | [Estatísticas georreferenciadas, solução 2](provas/estatisticas-georreferenciadas-strategy/solucao-2) | Strategy |
 

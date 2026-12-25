@@ -1,4 +1,4 @@
-# Prova 2024-2: impostos por categoria
+# Impostos por categoria de produto
 
 Imposto de produtos essenciais, eletrônicos e de luxo.
 

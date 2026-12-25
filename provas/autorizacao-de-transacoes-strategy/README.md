@@ -1,6 +1,6 @@
-# Prova 2026-2: ordenação de números
+# Autorização de transações com regras intercambiáveis
 
-Ordenação por bolha ou inserção, trocável em execução.
+O mesmo problema das transações, resolvido com regras intercambiáveis.
 
 - **Disciplina:** Projeto de Sistemas de Software (UFES, 2026-2)
 - **Padrão ou conceito:** Strategy
@@ -9,5 +9,5 @@ Ordenação por bolha ou inserção, trocável em execução.
 
 Projeto Java (Maven). Abra a pasta na IDE e execute a classe principal:
 
-- `br.ufes.prova20262.Prova20262`
+- `br.ufes.prova20261.Prova20261`
 
