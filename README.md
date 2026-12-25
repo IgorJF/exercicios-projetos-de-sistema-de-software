@@ -1,6 +1,6 @@
 # Projetos de Sistema de Software
 
-Exercícios e provas da disciplina (UFES, 2026-2). Cada pasta leva o nome do problema resolvido.
+Exercícios da disciplina (UFES, 2026-2). Cada pasta leva o nome do problema resolvido.
 
 ## Exercicios
 
@@ -32,18 +32,13 @@ Exercícios e provas da disciplina (UFES, 2026-2). Cada pasta leva o nome do pro
 | [Cadastro de produtos e categorias](exercicios/cadastro-de-produtos-e-categorias-mvp-sqlite) | MVP, repositórios |
 | [Precificação de produtos (versão 2)](exercicios/precificacao-de-produtos-mvp/versao-2) | MVP, State |
 | [Precificação de produtos (versão 3)](exercicios/precificacao-de-produtos-mvp/versao-3) | MVP, State, Strategy |
-
-## Provas
-
-| Projeto | Padrão ou conceito |
-|---|---|
-| [Autorização de transações](provas/autorizacao-de-transacoes-chain) | Chain of Responsibility |
-| [Impostos por categoria de produto](provas/impostos-por-categoria-de-produto-strategy) | Strategy, Singleton |
-| [Filtros em imagens](provas/filtros-em-imagens-decorator) | Decorator |
-| [Autenticação e autorização com hash de senha](provas/autenticacao-com-hash-de-senha-strategy) | Strategy |
-| [Autorização de transações com regras intercambiáveis](provas/autorizacao-de-transacoes-strategy) | Strategy |
-| [Ordenação de números](provas/ordenacao-de-numeros-strategy) | Strategy |
-| [Autorização de transações com tratadores](provas/autorizacao-de-transacoes-com-tratadores-chain) | Chain of Responsibility |
-| [Estatísticas georreferenciadas, solução 1](provas/estatisticas-georreferenciadas-strategy/solucao-1) | Strategy |
-| [Estatísticas georreferenciadas, solução 2](provas/estatisticas-georreferenciadas-strategy/solucao-2) | Strategy |
+| [Autorização de transações](exercicios/autorizacao-de-transacoes-chain) | Chain of Responsibility |
+| [Impostos por categoria de produto](exercicios/impostos-por-categoria-de-produto-strategy) | Strategy, Singleton |
+| [Filtros em imagens](exercicios/filtros-em-imagens-decorator) | Decorator |
+| [Autenticação e autorização com hash de senha](exercicios/autenticacao-com-hash-de-senha-strategy) | Strategy |
+| [Autorização de transações com regras intercambiáveis](exercicios/autorizacao-de-transacoes-strategy) | Strategy |
+| [Ordenação de números](exercicios/ordenacao-de-numeros-strategy) | Strategy |
+| [Autorização de transações com tratadores](exercicios/autorizacao-de-transacoes-com-tratadores-chain) | Chain of Responsibility |
+| [Estatísticas georreferenciadas, solução 1](exercicios/estatisticas-georreferenciadas-strategy/solucao-1) | Strategy |
+| [Estatísticas georreferenciadas, solução 2](exercicios/estatisticas-georreferenciadas-strategy/solucao-2) | Strategy |
 
