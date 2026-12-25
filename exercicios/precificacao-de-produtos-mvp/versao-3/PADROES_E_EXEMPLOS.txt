@@ -1,0 +1,1097 @@
+PADROES DO PROJETO 3 - Singleton, State generico, Strategy (e a duvida se o seu e mesmo Strategy) e Chain of Responsibility
+==========================================================================================================================
+
+Todo o codigo deste arquivo e REAL: eu montei uma copia temporaria do projeto3 com estas classes, compilei com javac
+(Java 21) e rodei uma demonstracao em console (a saida esta nas partes 2.8 e 4.7). Os dois presenters Swing
+(ClientePresenter e CategoriaPresenter) foram COMPILADOS contra views, mas nao foram abertos na tela.
+Nada disso foi aplicado no projeto3 de verdade: voce copia daqui.
+
+
+#####################################################################################################
+PARTE 1 - COMO TRANSFORMAR EM SINGLETON (exatamente)
+#####################################################################################################
+
+1.1  O que e e por que aqui
+     Singleton garante UMA unica instancia da classe e um ponto de acesso global a ela (slide "Singleton (criacao)").
+     Os repositorios em memoria sao a "lista de dados do programa inteiro". Se duas telas fizerem new ProdutoRepository(),
+     cada uma tera a SUA lista e o produto cadastrado numa nao aparece na outra. Com Singleton so existe uma lista, e
+     ninguem precisa receber o repositorio pelo construtor (e e isso que acaba com os construtores gigantes).
+
+1.2  Receita: sao 3 alteracoes dentro da classe + 1 busca no projeto
+     (a) ADICIONE um campo estatico privado do proprio tipo, no topo da classe:
+             private static ProdutoRepository instancia;
+     (b) TROQUE  public  por  private  no construtor (o corpo do construtor nao muda):
+             private ProdutoRepository(){ ... }
+     (c) ADICIONE o metodo estatico getInstance() (e o mesmo da aula, so com outro nome de classe):
+             public static ProdutoRepository getInstance() {
+                 if (instancia == null) {
+                     instancia = new ProdutoRepository();
+                 }
+                 return instancia;
+             }
+     (d) PROCURE no projeto todo (Ctrl+Shift+F no NetBeans: "new ProdutoRepository") e TROQUE cada ocorrencia por
+         ProdutoRepository.getInstance(). Se esquecer alguma, o compilador avisa: "ProdutoRepository() has private access".
+     NADA mais muda: os metodos salvar/listar/excluir/editar/buscarPorId ficam exatamente como estao.
+
+1.3  Exemplo REAL 1: ProdutoRepository (diferenca entre o arquivo do projeto2 e o novo)
+     ANTES (projeto2):
+        public class ProdutoRepository implements IProdutoRepository{
+            private List<Produto> produtos;
+            private int contadorId;
+            
+            public ProdutoRepository(){      <-- construtor PUBLICO (qualquer um da new)
+                produtos = new ArrayList<>();
+                contadorId = 0;
+            }
+
+     DEPOIS (projeto3):
+        public class ProdutoRepository implements IProdutoRepository{
+            private static ProdutoRepository instancia;      <-- NOVO campo estatico
+            private List<Produto> produtos;
+            private int contadorId;
+            
+            private ProdutoRepository(){      <-- AGORA PRIVATE
+                produtos = new ArrayList<>();
+                contadorId = 0;
+            }
+        
+            public static ProdutoRepository getInstance() {      <-- NOVO metodo de acesso
+                if (instancia == null) {
+                    instancia = new ProdutoRepository();      <-- cria so na 1a vez
+                }
+                return instancia;
+            }
+
+
+1.4  Exemplo REAL 2: CategoriaRepository
+     ANTES (projeto2):
+        public class CategoriaRepository implements ICategoriaRepository{
+            private List<Categoria> categorias;
+            private int contadorId;
+            
+            public CategoriaRepository(){      <-- construtor PUBLICO (qualquer um da new)
+                categorias = new ArrayList<>();
+                contadorId = 0;
+            }
+
+     DEPOIS (projeto3):
+        public class CategoriaRepository implements ICategoriaRepository{
+            private static CategoriaRepository instancia;      <-- NOVO campo estatico
+            private List<Categoria> categorias;
+            private int contadorId;
+            
+            private CategoriaRepository(){      <-- AGORA PRIVATE
+                categorias = new ArrayList<>();
+                contadorId = 0;
+            }
+        
+            public static CategoriaRepository getInstance() {      <-- NOVO metodo de acesso
+                if (instancia == null) {
+                    instancia = new CategoriaRepository();      <-- cria so na 1a vez
+                }
+                return instancia;
+            }
+
+
+1.5  Exemplo REAL 3: HistoricoPrecoRepository
+     ANTES (projeto2):
+        public class HistoricoPrecoRepository implements IHistoricoPrecoRepository {
+            private List<HistoricoPreco> historicos;
+        
+            public HistoricoPrecoRepository(){      <-- construtor PUBLICO (qualquer um da new)
+                this.historicos = new ArrayList<>();
+            }
+
+     DEPOIS (projeto3):
+        public class HistoricoPrecoRepository implements IHistoricoPrecoRepository {
+            private static HistoricoPrecoRepository instancia;      <-- NOVO campo estatico
+            private List<HistoricoPreco> historicos;
+        
+            private HistoricoPrecoRepository(){      <-- AGORA PRIVATE
+                this.historicos = new ArrayList<>();
+            }
+        
+            public static HistoricoPrecoRepository getInstance() {      <-- NOVO metodo de acesso
+                if (instancia == null) {
+                    instancia = new HistoricoPrecoRepository();      <-- cria so na 1a vez
+                }
+                return instancia;
+            }
+
+
+1.6  Exemplo de classe NOVA ja escrita como Singleton: UsuarioRepository (arquivo inteiro)
+    package br.ufes.repository;
+
+    import br.ufes.model.Usuario;
+    import java.util.ArrayList;
+    import java.util.List;
+
+    public class UsuarioRepository implements IUsuarioRepository {
+        private static UsuarioRepository instancia;
+        private List<Usuario> usuarios = new ArrayList<>();
+
+        private UsuarioRepository() {
+        }
+
+        public static UsuarioRepository getInstance() {
+            if (instancia == null) {
+                instancia = new UsuarioRepository();
+            }
+            return instancia;
+        }
+
+        @Override
+        public void salvar(Usuario usuario) {
+            usuarios.add(usuario);
+        }
+
+        @Override
+        public List<Usuario> listar() {
+            return new ArrayList<>(usuarios);
+        }
+
+        @Override
+        public void excluir(Usuario usuario) {
+            usuarios.remove(usuario);
+        }
+
+        @Override
+        public Usuario buscarPorNomeUsuario(String nomeUsuario) {
+            for (Usuario usuario : usuarios) {
+                if (usuario.getNomeUsuario().equalsIgnoreCase(nomeUsuario)) {
+                    return usuario;
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public Usuario buscarPorEmail(String email) {
+            for (Usuario usuario : usuarios) {
+                if (usuario.getEmail().equalsIgnoreCase(email)) {
+                    return usuario;
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public Usuario buscarPorEmailOuNomeUsuario(String login) {
+            Usuario usuario = buscarPorNomeUsuario(login);
+            if (usuario != null) {
+                return usuario;
+            }
+            return buscarPorEmail(login);
+        }
+    }
+
+1.7  Como quem USA o repositorio fica (o service pega o Singleton e guarda na variavel do tipo INTERFACE)
+     Diferenca real no CategoriaService (antes recebia 2 repositorios no construtor; agora nao recebe nada):
+     ANTES (projeto2):
+            public CategoriaService(ICategoriaRepository categoriaRepository, IProdutoRepository produtoRepository){      <-- recebe 2 repositorios
+                this.categoriaRepository = categoriaRepository;      <-- vinha de fora
+                this.produtoRepository = produtoRepository;      <-- vinha de fora
+            }
+
+     DEPOIS (projeto3):
+            public CategoriaService(){      <-- sem parametro
+                this.categoriaRepository = CategoriaRepository.getInstance();      <-- pega o Singleton
+                this.produtoRepository = ProdutoRepository.getInstance();      <-- pega o Singleton
+            }
+     (mais dois imports no topo: br.ufes.repository.CategoriaRepository e br.ufes.repository.ProdutoRepository)
+
+     Repare: os CAMPOS continuam sendo ICategoriaRepository e IProdutoRepository (interfaces). So muda quem entrega o objeto.
+     Quem cria o service nao precisa saber de repositorio nenhum:   new CategoriaService()
+
+1.8  Prova (saida da demonstracao): UsuarioRepository.getInstance() == UsuarioRepository.getInstance() deu true.
+
+1.9  Cuidados
+     - Sem o "private" no construtor o padrao nao protege nada: qualquer new cria outra lista.
+     - Singleton guarda estado: os dados vivem ate o programa fechar (e e o que a especificacao quer: dados em memoria).
+     - Para a Mudanca #2: SimuladorFalhaPagamentoService segue a MESMA receita (campo static, construtor private,
+       getInstance()). Nao tem lista, so o Random.
+     - Se o professor cobrar injecao de dependencia, veja o apendice do ROTEIRO_PROJETO3.txt (2o construtor no service).
+
+
+#####################################################################################################
+PARTE 2 - STATES GENERICOS PARA TELAS E PRESENTERS DIFERENTES
+#####################################################################################################
+
+2.1  A ideia em uma frase
+     Clientes, Usuarios e Categorias tem os MESMOS tres modos (visualizacao, inclusao, edicao) e as mesmas regras de
+     transicao (em visualizacao: novo/editar/excluir; em inclusao e edicao: salvar/cancelar). So muda O QUE cada modo
+     faz na tela e COM QUE DADOS. Entao:
+        - as regras de transicao (quem pode ir para onde) ficam nas classes State, UMA vez so;
+        - o que acontece na tela (habilitar campo, limpar, carregar dados, salvar no service) fica em cada Presenter.
+
+2.2  Como as pecas se falam
+        botao Salvar --(1)--> presenter.modo.salvar()          (modo = o objeto State atual)
+                                   |
+                       (2) InclusaoState.salvar():
+                                   |--> presenter.incluir()          <- codigo DA TELA (le campos, chama o service)
+                                   |--> presenter.setModo(new VisualizacaoState(presenter))
+                                   |
+                       (3) construtor do VisualizacaoState chama presenter.modoVisualizacao()   <- codigo DA TELA
+                                      (recarrega tabela, bloqueia campos, ajusta botoes)
+     O State so conhece a INTERFACE IModoTelaPresenter, nunca ClientePresenter nem CategoriaPresenter. Por isso as mesmas
+     5 classes servem para qualquer tela. Se incluir() lancar excecao (dado invalido), a linha 2 do salvar() NAO roda:
+     a tela continua em inclusao com o que o usuario digitou. Nao precisa de nenhum if.
+
+2.3  O codigo dos States (pacote br.ufes.state) - 5 arquivos, valem para TODAS as telas
+
+--- IModoTelaPresenter.java (o contrato que todo presenter de tela mestre-detalhe assina) ---
+    package br.ufes.state;
+
+    public interface IModoTelaPresenter {
+        void setModo(ModoTela modo);
+        void modoVisualizacao();
+        void modoInclusao();
+        void modoEdicao();
+        void incluir();
+        void atualizar();
+        void excluirSelecionado();
+    }
+--- ModoTela.java (a classe base: tudo e proibido por padrao, igual ao "Estado" da Porta da aula) ---
+    package br.ufes.state;
+
+    public abstract class ModoTela {
+        protected IModoTelaPresenter presenter;
+
+        public ModoTela(IModoTelaPresenter presenter) {
+            this.presenter = presenter;
+        }
+
+        public void novo() {
+            throw new RuntimeException("Nao e possivel incluir no modo de " + getNomeModo());
+        }
+
+        public void editar() {
+            throw new RuntimeException("Nao e possivel editar no modo de " + getNomeModo());
+        }
+
+        public void excluir() {
+            throw new RuntimeException("Nao e possivel excluir no modo de " + getNomeModo());
+        }
+
+        public void salvar() {
+            throw new RuntimeException("Nao e possivel salvar no modo de " + getNomeModo());
+        }
+
+        public void cancelar() {
+            throw new RuntimeException("Nao e possivel cancelar no modo de " + getNomeModo());
+        }
+
+        private String getNomeModo() {
+            return this.getClass().getSimpleName();
+        }
+    }
+--- VisualizacaoState.java ---
+    package br.ufes.state;
+
+    public class VisualizacaoState extends ModoTela {
+        public VisualizacaoState(IModoTelaPresenter presenter) {
+            super(presenter);
+            presenter.modoVisualizacao();
+        }
+
+        @Override
+        public void novo() {
+            presenter.setModo(new InclusaoState(presenter));
+        }
+
+        @Override
+        public void editar() {
+            presenter.setModo(new EdicaoState(presenter));
+        }
+
+        @Override
+        public void excluir() {
+            presenter.excluirSelecionado();
+        }
+    }
+--- InclusaoState.java ---
+    package br.ufes.state;
+
+    public class InclusaoState extends ModoTela {
+        public InclusaoState(IModoTelaPresenter presenter) {
+            super(presenter);
+            presenter.modoInclusao();
+        }
+
+        @Override
+        public void salvar() {
+            presenter.incluir();
+            presenter.setModo(new VisualizacaoState(presenter));
+        }
+
+        @Override
+        public void cancelar() {
+            presenter.setModo(new VisualizacaoState(presenter));
+        }
+    }
+--- EdicaoState.java ---
+    package br.ufes.state;
+
+    public class EdicaoState extends ModoTela {
+        public EdicaoState(IModoTelaPresenter presenter) {
+            super(presenter);
+            presenter.modoEdicao();
+        }
+
+        @Override
+        public void salvar() {
+            presenter.atualizar();
+            presenter.setModo(new VisualizacaoState(presenter));
+        }
+
+        @Override
+        public void cancelar() {
+            presenter.setModo(new VisualizacaoState(presenter));
+        }
+    }
+
+2.4  Checklist para um presenter usar esses States (sao 6 itens)
+     1. declarar  implements IModoTelaPresenter
+     2. ter o campo  private ModoTela modo;  e o metodo  setModo(ModoTela modo) { this.modo = modo; }
+     3. ligar cada botao ao state:  Novo -> modo.novo(), Editar -> modo.editar(), Excluir -> modo.excluir(),
+        Salvar -> modo.salvar(), Cancelar -> modo.cancelar()
+     4. no construtor, DEPOIS de configurar a view:  setModo(new VisualizacaoState(this));  e so entao setVisible(true)
+     5. escrever os 3 metodos "o que a tela faz em cada modo": modoVisualizacao(), modoInclusao(), modoEdicao()
+     6. escrever os 3 metodos "o que o dado faz": incluir(), atualizar(), excluirSelecionado()
+     Itens 1 a 4 sao identicos em toda tela. 5 e 6 e que mudam de uma tela para outra.
+
+2.5  EXEMPLO 1 - ClientePresenter (arquivo inteiro). Tela de clientes: 5 campos de texto + tipo + total.
+     (A ClienteView desta compilacao era um stub; a real sera criada no NetBeans com ESTES mesmos getters:
+      getLblModo, getTxtNomeCliente, getTxtLogradouro, getTxtBairro, getTxtCidade, getTxtUf, getTxtTipoCliente,
+      getTxtTotalCompras, getBtnNovo/Editar/Excluir/Salvar/Cancelar/Fechar, getTblClientes.)
+    package br.ufes.presenter;
+
+    import br.ufes.model.Cliente;
+    import br.ufes.service.ClienteService;
+    import br.ufes.state.IModoTelaPresenter;
+    import br.ufes.state.ModoTela;
+    import br.ufes.state.VisualizacaoState;
+    import br.ufes.view.ClienteView;
+    import java.awt.event.WindowAdapter;
+    import java.awt.event.WindowEvent;
+    import java.util.ArrayList;
+    import java.util.List;
+    import javax.swing.JFrame;
+    import javax.swing.JOptionPane;
+    import javax.swing.table.DefaultTableModel;
+
+    public class ClientePresenter implements IModoTelaPresenter {
+        private ClienteView view;
+        private ClienteService clienteService;
+        private ModoTela modo;
+        private Cliente clienteSelecionado;
+        private List<Cliente> clientesDaTabela = new ArrayList<>();
+        private boolean atualizandoTela;
+
+        public ClientePresenter() {
+            view = new ClienteView();
+            clienteService = new ClienteService();
+            configuraView();
+            setModo(new VisualizacaoState(this));
+            view.setVisible(true);
+        }
+
+        @Override
+        public void setModo(ModoTela modo) {
+            this.modo = modo;
+        }
+
+        private void configuraView() {
+            view.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+            view.setLocationRelativeTo(null);
+
+            TratadorDeAcao.ligar(view, view.getBtnNovo(), () -> modo.novo());
+            TratadorDeAcao.ligar(view, view.getBtnEditar(), () -> modo.editar());
+            TratadorDeAcao.ligar(view, view.getBtnExcluir(), () -> modo.excluir());
+            TratadorDeAcao.ligar(view, view.getBtnSalvar(), () -> modo.salvar());
+            TratadorDeAcao.ligar(view, view.getBtnCancelar(), () -> modo.cancelar());
+            TratadorDeAcao.ligar(view, view.getBtnFechar(), () -> view.dispose());
+
+            view.getTblClientes().getSelectionModel().addListSelectionListener(e -> {
+                int linha = view.getTblClientes().getSelectedRow();
+                if (e.getValueIsAdjusting() || atualizandoTela || linha == -1) {
+                    return;
+                }
+                clienteSelecionado = clientesDaTabela.get(linha);
+                setModo(new VisualizacaoState(this));
+            });
+        }
+
+        @Override
+        public void modoVisualizacao() {
+            atualizandoTela = true;
+            try {
+                listarNaTabela();
+                selecionarNaTabela();
+                carregarFormulario();
+            } finally {
+                atualizandoTela = false;
+            }
+            view.getLblModo().setText("Modo: Visualização");
+            habilitarCampos(false);
+            view.getTblClientes().setEnabled(true);
+
+            boolean selecionado = clienteSelecionado != null;
+            view.getBtnNovo().setEnabled(true);
+            view.getBtnEditar().setEnabled(selecionado);
+            view.getBtnExcluir().setEnabled(selecionado);
+            view.getBtnFechar().setEnabled(true);
+            view.getBtnSalvar().setEnabled(false);
+            view.getBtnCancelar().setEnabled(false);
+        }
+
+        @Override
+        public void modoInclusao() {
+            clienteSelecionado = null;
+            view.getTblClientes().clearSelection();
+            limparFormulario();
+            view.getTxtTipoCliente().setText("PRATA");
+            view.getTxtTotalCompras().setText("0,00");
+            view.getLblModo().setText("Modo: Inclusão");
+            entrarModoEditavel();
+        }
+
+        @Override
+        public void modoEdicao() {
+            view.getLblModo().setText("Modo: Edição");
+            entrarModoEditavel();
+        }
+
+        // inclusao e edicao so diferem no que e carregado antes; o resto da tela e igual
+        private void entrarModoEditavel() {
+            habilitarCampos(true);
+            view.getTblClientes().setEnabled(false);
+            view.getBtnNovo().setEnabled(false);
+            view.getBtnEditar().setEnabled(false);
+            view.getBtnExcluir().setEnabled(false);
+            view.getBtnFechar().setEnabled(false);
+            view.getBtnSalvar().setEnabled(true);
+            view.getBtnCancelar().setEnabled(true);
+        }
+
+        @Override
+        public void incluir() {
+            Cliente novo = lerFormulario();
+            clienteService.cadastrar(novo);
+            clienteSelecionado = novo;
+            JOptionPane.showMessageDialog(view, "Cliente salvo com sucesso.");
+        }
+
+        @Override
+        public void atualizar() {
+            clienteService.atualizar(clienteSelecionado, lerFormulario());
+            JOptionPane.showMessageDialog(view, "Cliente atualizado com sucesso.");
+        }
+
+        @Override
+        public void excluirSelecionado() {
+            if (clienteSelecionado == null) {
+                throw new IllegalArgumentException("Selecione um cliente.");
+            }
+            int resposta = JOptionPane.showConfirmDialog(view,
+                    "Deseja realmente excluir o cliente " + clienteSelecionado.getNomeCliente() + "?",
+                    "Confirmação de exclusão", JOptionPane.YES_NO_OPTION);
+            if (resposta == JOptionPane.YES_OPTION) {
+                clienteService.excluir(clienteSelecionado);
+                clienteSelecionado = null;
+                setModo(new VisualizacaoState(this));
+            }
+        }
+
+        // usado pela tela de usuarios (botao "Incluir cliente")
+        public void novo() {
+            modo.novo();
+        }
+
+        public void aoFechar(Runnable acao) {
+            view.addWindowListener(new WindowAdapter() {
+                @Override
+                public void windowClosed(WindowEvent e) {
+                    acao.run();
+                }
+            });
+        }
+
+        private void listarNaTabela() {
+            clientesDaTabela = clienteService.listar();
+            DefaultTableModel modelo = (DefaultTableModel) view.getTblClientes().getModel();
+            modelo.setRowCount(0);
+            for (Cliente cliente : clientesDaTabela) {
+                modelo.addRow(new Object[]{
+                    cliente.getNomeCliente(),
+                    cliente.getCidade(),
+                    cliente.getUf(),
+                    cliente.getBairro(),
+                    cliente.getNomeTipo(),
+                    String.format("%.2f", clienteService.totalDeCompras(cliente))
+                });
+            }
+        }
+
+        private void selecionarNaTabela() {
+            if (clienteSelecionado != null) {
+                int indice = clientesDaTabela.indexOf(clienteSelecionado);
+                view.getTblClientes().setRowSelectionInterval(indice, indice);
+            }
+        }
+
+        private void carregarFormulario() {
+            if (clienteSelecionado == null) {
+                limparFormulario();
+                return;
+            }
+            view.getTxtNomeCliente().setText(clienteSelecionado.getNomeCliente());
+            view.getTxtLogradouro().setText(clienteSelecionado.getLogradouro());
+            view.getTxtBairro().setText(clienteSelecionado.getBairro());
+            view.getTxtCidade().setText(clienteSelecionado.getCidade());
+            view.getTxtUf().setText(clienteSelecionado.getUf());
+            view.getTxtTipoCliente().setText(clienteSelecionado.getNomeTipo());
+            view.getTxtTotalCompras().setText(String.format("%.2f", clienteService.totalDeCompras(clienteSelecionado)));
+        }
+
+        private Cliente lerFormulario() {
+            return new Cliente(
+                    view.getTxtNomeCliente().getText().trim(),
+                    view.getTxtLogradouro().getText().trim(),
+                    view.getTxtBairro().getText().trim(),
+                    view.getTxtCidade().getText().trim(),
+                    view.getTxtUf().getText().trim());
+        }
+
+        private void limparFormulario() {
+            view.getTxtNomeCliente().setText("");
+            view.getTxtLogradouro().setText("");
+            view.getTxtBairro().setText("");
+            view.getTxtCidade().setText("");
+            view.getTxtUf().setText("");
+            view.getTxtTipoCliente().setText("");
+            view.getTxtTotalCompras().setText("");
+        }
+
+        private void habilitarCampos(boolean habilitado) {
+            view.getTxtNomeCliente().setEnabled(habilitado);
+            view.getTxtLogradouro().setEnabled(habilitado);
+            view.getTxtBairro().setEnabled(habilitado);
+            view.getTxtCidade().setEnabled(habilitado);
+            view.getTxtUf().setEnabled(habilitado);
+        }
+    }
+
+2.6  EXEMPLO 2 - CategoriaPresenter (arquivo inteiro). OUTRA tela, OUTRO service, OUTROS campos, MESMOS States.
+     Esta compilou contra a CategoriaView REAL copiada do projeto2.
+    package br.ufes.presenter;
+
+    import br.ufes.model.Categoria;
+    import br.ufes.service.CategoriaService;
+    import br.ufes.state.IModoTelaPresenter;
+    import br.ufes.state.ModoTela;
+    import br.ufes.state.VisualizacaoState;
+    import br.ufes.view.CategoriaView;
+    import java.util.ArrayList;
+    import java.util.List;
+    import javax.swing.JFrame;
+    import javax.swing.JOptionPane;
+    import javax.swing.table.DefaultTableModel;
+
+    public class CategoriaPresenter implements IModoTelaPresenter {
+        private CategoriaView view;
+        private CategoriaService categoriaService;
+        private ModoTela modo;
+        private Categoria categoriaSelecionada;
+        private List<Categoria> categoriasDaTabela = new ArrayList<>();
+        private boolean atualizandoTela;
+
+        public CategoriaPresenter() {
+            view = new CategoriaView();
+            categoriaService = new CategoriaService();
+            configuraView();
+            setModo(new VisualizacaoState(this));
+            view.setVisible(true);
+        }
+
+        @Override
+        public void setModo(ModoTela modo) {
+            this.modo = modo;
+        }
+
+        private void configuraView() {
+            view.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+            view.setLocationRelativeTo(null);
+
+            TratadorDeAcao.ligar(view, view.getBtnNovo(), () -> modo.novo());
+            TratadorDeAcao.ligar(view, view.getBtnEditar(), () -> modo.editar());
+            TratadorDeAcao.ligar(view, view.getBtnExcluir(), () -> modo.excluir());
+            TratadorDeAcao.ligar(view, view.getBtnSalvar(), () -> modo.salvar());
+            TratadorDeAcao.ligar(view, view.getBtnCancelar(), () -> modo.cancelar());
+            TratadorDeAcao.ligar(view, view.getBtnFechar(), () -> view.dispose());
+
+            view.getTblCategoriasCadastradas().getSelectionModel().addListSelectionListener(e -> {
+                int linha = view.getTblCategoriasCadastradas().getSelectedRow();
+                if (e.getValueIsAdjusting() || atualizandoTela || linha == -1) {
+                    return;
+                }
+                categoriaSelecionada = categoriasDaTabela.get(linha);
+                setModo(new VisualizacaoState(this));
+            });
+        }
+
+        @Override
+        public void modoVisualizacao() {
+            atualizandoTela = true;
+            try {
+                listarNaTabela();
+                selecionarNaTabela();
+                carregarFormulario();
+            } finally {
+                atualizandoTela = false;
+            }
+            view.getLblModo().setText("Modo: Visualização");
+            habilitarCampos(false);
+            view.getTblCategoriasCadastradas().setEnabled(true);
+
+            boolean selecionada = categoriaSelecionada != null;
+            view.getBtnNovo().setEnabled(true);
+            view.getBtnEditar().setEnabled(selecionada);
+            view.getBtnExcluir().setEnabled(selecionada);
+            view.getBtnFechar().setEnabled(true);
+            view.getBtnSalvar().setEnabled(false);
+            view.getBtnCancelar().setEnabled(false);
+        }
+
+        @Override
+        public void modoInclusao() {
+            categoriaSelecionada = null;
+            view.getTblCategoriasCadastradas().clearSelection();
+            limparFormulario();
+            view.getLblModo().setText("Modo: Inclusão");
+            entrarModoEditavel();
+        }
+
+        @Override
+        public void modoEdicao() {
+            view.getLblModo().setText("Modo: Edição");
+            entrarModoEditavel();
+        }
+
+        private void entrarModoEditavel() {
+            habilitarCampos(true);
+            view.getTblCategoriasCadastradas().setEnabled(false);
+            view.getBtnNovo().setEnabled(false);
+            view.getBtnEditar().setEnabled(false);
+            view.getBtnExcluir().setEnabled(false);
+            view.getBtnFechar().setEnabled(false);
+            view.getBtnSalvar().setEnabled(true);
+            view.getBtnCancelar().setEnabled(true);
+        }
+
+        @Override
+        public void incluir() {
+            categoriaService.salvar(lerNome(), lerPercentual());
+            categoriaSelecionada = null;
+            JOptionPane.showMessageDialog(view, "Categoria salva com sucesso.");
+        }
+
+        @Override
+        public void atualizar() {
+            categoriaService.editar(categoriaSelecionada, lerNome(), lerPercentual());
+            JOptionPane.showMessageDialog(view, "Categoria atualizada com sucesso.");
+        }
+
+        @Override
+        public void excluirSelecionado() {
+            if (categoriaSelecionada == null) {
+                throw new IllegalArgumentException("Selecione uma categoria.");
+            }
+            // valida ANTES de perguntar, para nao pedir confirmacao de algo que sera recusado
+            categoriaService.validarExclusao(categoriaSelecionada.getIdCategoria());
+            int resposta = JOptionPane.showConfirmDialog(view,
+                    "Deseja realmente excluir a categoria " + categoriaSelecionada.getNomeCategoria() + "?",
+                    "Confirmação de exclusão", JOptionPane.YES_NO_OPTION);
+            if (resposta == JOptionPane.YES_OPTION) {
+                categoriaService.excluir(categoriaSelecionada.getIdCategoria());
+                categoriaSelecionada = null;
+                setModo(new VisualizacaoState(this));
+            }
+        }
+
+        private void listarNaTabela() {
+            categoriasDaTabela = categoriaService.listar();
+            DefaultTableModel modelo = (DefaultTableModel) view.getTblCategoriasCadastradas().getModel();
+            modelo.setRowCount(0);
+            for (Categoria categoria : categoriasDaTabela) {
+                modelo.addRow(new Object[]{categoria.getNomeCategoria(), categoria.getPercentualLucro()});
+            }
+        }
+
+        private void selecionarNaTabela() {
+            if (categoriaSelecionada != null) {
+                int indice = categoriasDaTabela.indexOf(categoriaSelecionada);
+                view.getTblCategoriasCadastradas().setRowSelectionInterval(indice, indice);
+            }
+        }
+
+        private void carregarFormulario() {
+            if (categoriaSelecionada == null) {
+                limparFormulario();
+                return;
+            }
+            view.getTxtNomeCategoria().setText(categoriaSelecionada.getNomeCategoria());
+            view.getTxtPercentualLucro().setText(String.valueOf(categoriaSelecionada.getPercentualLucro()));
+        }
+
+        private String lerNome() {
+            return view.getTxtNomeCategoria().getText().trim();
+        }
+
+        private double lerPercentual() {
+            String texto = view.getTxtPercentualLucro().getText().trim();
+            if (texto.isBlank()) {
+                throw new IllegalArgumentException("Percentual de lucro nao pode ser vazio.");
+            }
+            try {
+                return Double.parseDouble(texto.replace(",", "."));
+            } catch (NumberFormatException ex) {
+                throw new IllegalArgumentException("Percentual de lucro invalido. Informe apenas numeros, por exemplo 25,5.");
+            }
+        }
+
+        private void limparFormulario() {
+            view.getTxtNomeCategoria().setText("");
+            view.getTxtPercentualLucro().setText("");
+        }
+
+        private void habilitarCampos(boolean habilitado) {
+            view.getTxtNomeCategoria().setEnabled(habilitado);
+            view.getTxtPercentualLucro().setEnabled(habilitado);
+        }
+    }
+
+2.7  O que mudou de um presenter para o outro (compare os dois acima)
+     IGUAL nos dois (copie e cole, troque so os nomes):  itens 1 a 4 do checklist, o listener da tabela com a flag
+        atualizandoTela, entrarModoEditavel(), listarNaTabela(), selecionarNaTabela(), carregarFormulario().
+     DIFERENTE:
+        - campos lidos/limpos/habilitados (Cliente: 5 textos; Categoria: nome e percentual)
+        - o service chamado (ClienteService.cadastrar/atualizar/excluir  x  CategoriaService.salvar/editar/excluir)
+        - excluirSelecionado(): Categoria chama validarExclusao ANTES de perguntar (a regra de produto associado);
+          Cliente deixa o service recusar na hora de excluir
+        - Cliente mostra "PRATA" e total na inclusao; Categoria nao tem campos calculados
+        - incluir(): Cliente deixa o novo cliente selecionado; Categoria volta com o formulario em branco
+     Nenhum desses ifs de modo existe: nao ha "if (modo == INCLUSAO)" em lugar nenhum.
+
+2.8  Passo a passo real do que acontece (a demonstracao abaixo usa um presenter FALSO, sem Swing, que so imprime o que o
+     State manda fazer. Isso e exatamente o que ClientePresenter e CategoriaPresenter recebem)
+        1) o presenter nasce e entra em visualizacao
+        2) salvar em visualizacao -> o State recusa
+        3) novo -> vai para inclusao
+        4) salvar com dado invalido -> incluir() lanca excecao e o estado CONTINUA inclusao
+        5) salvar com dado valido -> incluir() e volta para visualizacao
+        6) editar -> edicao;  7) novo em edicao -> recusa;  8) cancelar -> volta para visualizacao
+        9) excluir em visualizacao -> excluirSelecionado()
+     Saida real:
+    ===== STATE GENERICO =====
+    1) presenter nasce em visualizacao
+       presenter.modoVisualizacao()
+       [troca de estado] -> VisualizacaoState
+    2) visualizacao.salvar()
+       EXCECAO: Nao e possivel salvar no modo de VisualizacaoState
+    3) visualizacao.novo()
+       presenter.modoInclusao()
+       [troca de estado] -> InclusaoState
+    4) inclusao.salvar() com dado invalido
+       presenter.incluir()
+       EXCECAO: Nome e obrigatorio.
+       estado atual: InclusaoState
+    5) inclusao.salvar() com dado valido
+       presenter.incluir()
+       presenter.modoVisualizacao()
+       [troca de estado] -> VisualizacaoState
+    6) visualizacao.editar()
+       presenter.modoEdicao()
+       [troca de estado] -> EdicaoState
+    7) edicao.novo()
+       EXCECAO: Nao e possivel incluir no modo de EdicaoState
+    8) edicao.cancelar()
+       presenter.modoVisualizacao()
+       [troca de estado] -> VisualizacaoState
+    9) visualizacao.excluir()
+       presenter.excluirSelecionado()
+
+2.9  Por que o ProdutoPresenter NAO usa estes States (e voce pode deixar como esta)
+     Na tela de produto o "Cancelar" em inclusao/edicao FECHA a janela (ProdutoState.cancelar() chama
+     produtoPresenter.fechar()), enquanto nas telas mestre-detalhe cancelar VOLTA para visualizacao. E a tela de produto nao
+     tem tabela, entao o Salvar em inclusao tambem reinicia a tela com modo.novo(). Se um dia quiser unificar, o caminho e
+     acrescentar na interface cancelarInclusao()/cancelarEdicao() e deixar cada presenter decidir (nao recomendo agora).
+
+2.10 Armadilhas dos presenters (ja resolvidas nos exemplos acima)
+     - Recarregar a tabela dispara o proprio listener de selecao -> laco. Por isso a flag atualizandoTela e o try/finally
+       em modoVisualizacao().
+     - Durante inclusao/edicao a tabela e desabilitada, senao clicar em outra linha abandona o que foi digitado.
+     - O construtor de cada State ja chama presenter.modoXxx(): criar o State E entrar no modo e a mesma coisa.
+     - setModo(...) nunca e chamado antes de configuraView() terminar (os botoes ainda nao existiriam).
+
+
+#####################################################################################################
+PARTE 3 - O QUE VOCE CHAMOU DE STRATEGY E REALMENTE STRATEGY?
+#####################################################################################################
+
+RESPOSTA CURTA: na ESTRUTURA, sim. No PROPOSITO, e um Strategy fraco. E tem uma classe que voce chama de Strategy e e
+na verdade STATE (o tipo do cliente).
+
+3.1  O perfil do usuario (IPerfilUsuarioStrategy + Administrador/Atendente/Cliente)
+     Estrutura do slide de Strategy, peca por peca:
+        Contexto ................ Usuario (guarda um IPerfilUsuarioStrategy e delega para ele)
+        Estrategia (interface) .. IPerfilUsuarioStrategy
+        Estrategias concretas ... UsuarioAdministradorStrategy, UsuarioAtendenteStrategy, UsuarioClienteStrategy
+        Troca em tempo de execucao: possivel (Usuario.atualizarDados troca o perfil) - os slides pedem isso
+     Isso e Strategy sim: ha uma familia de classes intercambiaveis atras de uma interface e o contexto so chama a interface.
+     O PONTO FRACO: o slide usa Strategy para ALGORITMOS diferentes (3 formulas de custo de envio). O seu "algoritmo" e so
+     devolver true/false constantes. Quem olhar vai dizer que daria para ser um enum com 3 valores e 4 campos boolean.
+     Dois testes rapidos que mostram isso:
+        - alguma estrategia calcula ou decide algo com dados de entrada? Nao: todos os metodos retornam constante.
+        - alguma estrategia conhece o contexto? Nao (nao recebem Usuario). Isso e coerente com Strategy.
+     COMO DEFENDER (e e defensavel): "politica de permissoes por perfil, encapsulada, para o Usuario nao ter if por perfil
+     (Open/Closed: novo perfil = nova classe, sem mexer no Usuario nem nos presenters)". Isso e o beneficio real: no projeto
+     inteiro nao existe if (perfil.equals("Cliente")).
+     COMO DEIXAR MAIS "STRATEGY DE VERDADE" (opcional): dar ao perfil comportamento que dependa de entrada, em vez de varios
+     booleans soltos. Rascunho (NAO compilado, e so a ideia):
+        public enum Acao { GERENCIAR_USUARIOS, ACESSAR_DADOS }
+        interface IPerfilUsuarioStrategy { boolean permite(Acao acao); ... }
+        Administrador: permite(a) -> true
+        Atendente:     permite(a) -> a != Acao.GERENCIAR_USUARIOS
+        Cliente:       permite(a) -> false
+     Eu manteria como esta no roteiro (mais simples). Se o professor questionar, voce responde com a defesa acima e mostra
+     este rascunho como evolucao.
+     Um uso MAIS forte de Strategy deve aparecer nas proximas mudancas: descontos da taxa de entrega e cupons sao
+     algoritmos de calculo trocaveis (exatamente o exemplo do slide de custo de envio).
+
+3.2  O tipo do cliente (TipoCliente + Bronze/Prata/Ouro/Diamante) e STATE, nao Strategy
+     Como saber: compare com a Porta/Estado do slide de State.
+        - o estado recebe o contexto no construtor:   TipoClientePrata(Cliente cliente)   <- State faz isso, Strategy nao
+        - o estado MUDA o contexto trocando a si mesmo:  cliente.setTipoCliente(new TipoClienteOuro(cliente))
+        - o contexto comeca num estado inicial:   Cliente() { tipoCliente = new TipoClientePrata(this); }
+        - as transicoes ficam dentro dos estados (Prata promove para Ouro, Ouro para Diamante)
+     Tudo isso e State, igual a Fechada -> Aberta -> Trancada. Por isso o roteiro manda MOVER essas classes do pacote
+     strategy para o pacote state.
+     (Nesta copia temporaria eu apliquei so a correcao dos defeitos: removi a parte "tipoAtual.equals(...) ||" que deixava o
+      if sempre verdadeiro e usei getTotalCompras(); os numeros 50/100/200 foram mantidos como estavam. Confirme se vieram
+      de alguma especificacao; se nao, apague os metodos promover/rebaixar por enquanto.)
+
+
+#####################################################################################################
+PARTE 4 - COMO FAZER O CHAIN OF RESPONSIBILITY (login) - codigo real
+#####################################################################################################
+
+4.1  O desenho (copia o TratadorSolicitacaoHandler do slide)
+        AutenticacaoService --> [UsuarioInexistente] --> [SenhaIncorreta] --> [UsuarioDesabilitado] --> (fim = tudo certo)
+     Cada elo pergunta aceita(tentativa)?
+        - aceita = true  -> "eu reconheci um problema": resolver(tentativa) lanca a excecao e a corrente PARA
+        - aceita = false -> passa para o proximo (proximo.tratar(tentativa))
+     Se ninguem aceitar, nenhuma excecao e lancada: o login e valido. (Diferenca do slide: la, se ninguem tratar, da erro.
+     Aqui e o contrario, porque os handlers procuram PROBLEMAS, nao solucoes.)
+     A ORDEM importa e e proposital: se o usuario nao existe, nao da para olhar a senha; a senha vem antes do
+     "desabilitado" para quem erra a senha nao descobrir que a conta esta desabilitada.
+
+4.2  Passo 1 - o objeto que anda pela corrente: TentativaLogin (pacote br.ufes.chain)
+     (o usuario encontrado, que pode ser null, e a senha digitada)
+    package br.ufes.chain;
+
+    import br.ufes.model.Usuario;
+
+    public class TentativaLogin {
+        private Usuario usuario;
+        private String senha;
+
+        public TentativaLogin(Usuario usuario, String senha) {
+            this.usuario = usuario;
+            this.senha = senha;
+        }
+
+        public Usuario getUsuario() {
+            return usuario;
+        }
+
+        public String getSenha() {
+            return senha;
+        }
+    }
+
+4.3  Passo 2 - o handler abstrato (e o mesmo molde do slide: setProximo + tratar + aceita + resolver)
+    package br.ufes.chain;
+
+    public abstract class ValidadorLoginHandler {
+        private ValidadorLoginHandler proximo;
+
+        public void setProximo(ValidadorLoginHandler proximo) {
+            this.proximo = proximo;
+        }
+
+        public void tratar(TentativaLogin tentativa) {
+            if (aceita(tentativa)) {
+                resolver(tentativa);
+            } else if (proximo != null) {
+                proximo.tratar(tentativa);
+            }
+        }
+
+        protected abstract boolean aceita(TentativaLogin tentativa);
+
+        protected abstract void resolver(TentativaLogin tentativa);
+    }
+
+4.4  Passo 3 - os tres elos concretos (cada um com UMA regra)
+--- UsuarioInexistenteHandler.java ---
+    package br.ufes.chain;
+
+    public class UsuarioInexistenteHandler extends ValidadorLoginHandler {
+        @Override
+        protected boolean aceita(TentativaLogin tentativa) {
+            return tentativa.getUsuario() == null;
+        }
+
+        @Override
+        protected void resolver(TentativaLogin tentativa) {
+            throw new IllegalArgumentException("Credenciais invalidas.");
+        }
+    }
+--- SenhaIncorretaHandler.java (aqui o usuario NUNCA e null: o elo anterior ja barrou) ---
+    package br.ufes.chain;
+
+    public class SenhaIncorretaHandler extends ValidadorLoginHandler {
+        @Override
+        protected boolean aceita(TentativaLogin tentativa) {
+            return !tentativa.getUsuario().autenticarSenha(tentativa.getSenha());
+        }
+
+        @Override
+        protected void resolver(TentativaLogin tentativa) {
+            throw new IllegalArgumentException("Credenciais invalidas.");
+        }
+    }
+     (a mensagem e IGUAL a do elo anterior de proposito: a especificacao pede mensagem unica para "inexistente ou senha incorreta")
+--- UsuarioDesabilitadoHandler.java ---
+    package br.ufes.chain;
+
+    public class UsuarioDesabilitadoHandler extends ValidadorLoginHandler {
+        @Override
+        protected boolean aceita(TentativaLogin tentativa) {
+            return !tentativa.getUsuario().isHabilitado();
+        }
+
+        @Override
+        protected void resolver(TentativaLogin tentativa) {
+            throw new IllegalArgumentException("Usuario desabilitado. Acesso negado.");
+        }
+    }
+
+4.5  Passo 4 - quem monta a corrente: o AutenticacaoService (mesmo estilo do AtendimentoSuporteService do slide)
+     A corrente e montada UMA vez, no construtor (sem parametro). O service so conhece o PRIMEIRO elo.
+    package br.ufes.service;
+
+    import br.ufes.chain.SenhaIncorretaHandler;
+    import br.ufes.chain.TentativaLogin;
+    import br.ufes.chain.UsuarioDesabilitadoHandler;
+    import br.ufes.chain.UsuarioInexistenteHandler;
+    import br.ufes.chain.ValidadorLoginHandler;
+    import br.ufes.model.Usuario;
+    import br.ufes.repository.IUsuarioRepository;
+    import br.ufes.repository.UsuarioRepository;
+    import br.ufes.util.Validacao;
+
+    public class AutenticacaoService {
+        private IUsuarioRepository usuarioRepository;
+        private ValidadorLoginHandler cadeia;
+
+        public AutenticacaoService() {
+            usuarioRepository = UsuarioRepository.getInstance();
+
+            ValidadorLoginHandler inexistente = new UsuarioInexistenteHandler();
+            ValidadorLoginHandler senhaIncorreta = new SenhaIncorretaHandler();
+            ValidadorLoginHandler desabilitado = new UsuarioDesabilitadoHandler();
+            inexistente.setProximo(senhaIncorreta);
+            senhaIncorreta.setProximo(desabilitado);
+            cadeia = inexistente;
+        }
+
+        public Usuario autenticar(String login, String senha) {
+            Validacao.exigirTexto(login, "Usuario ou e-mail");
+            Validacao.exigirTexto(senha, "Senha");
+
+            Usuario usuario = usuarioRepository.buscarPorEmailOuNomeUsuario(login.trim());
+            cadeia.tratar(new TentativaLogin(usuario, senha));
+            return usuario;
+        }
+    }
+     Dependencias usadas: Validacao.exigirTexto (util, 1 metodo) e o UsuarioRepository.getInstance() da parte 1.
+    package br.ufes.util;
+
+    public class Validacao {
+        public static void exigirTexto(String valor, String campo) {
+            if (valor == null || valor.isBlank()) {
+                throw new IllegalArgumentException(campo + " e obrigatorio.");
+            }
+        }
+    }
+
+4.6  Passo 5 - quem chama: o LoginPresenter (trecho; NAO compilado nesta demonstracao porque depende da LoginView final)
+        private void entrar() {
+            String identificacao = view.getTxtUsuarioOuEmail().getText();
+            String senha = new String(view.getTxtSenha().getPassword());
+            Usuario usuario = autenticacaoService.autenticar(identificacao, senha);   // lanca excecao se falhar
+            view.dispose();
+            new TelaPrincipalPresenter(usuario);
+        }
+     e o botao e ligado com:   TratadorDeAcao.ligar(view, view.getBtnEntrar(), () -> entrar());
+     Se autenticar() lancar, o TratadorDeAcao mostra "Falha: <mensagem>" e a tela de login continua aberta, sem sessao.
+     O presenter nao tem nenhum if de validacao: ou recebe um Usuario valido, ou a excecao.
+
+4.7  Saida REAL da demonstracao (cada linha e uma chamada a AutenticacaoService.autenticar):
+    ===== CHAIN (login) =====
+    admin / admin123
+       OK -> Administrador do Sistema
+    e-mail / admin123
+       OK -> Administrador do Sistema
+    usuario inexistente
+       EXCECAO: Credenciais invalidas.
+    senha errada
+       EXCECAO: Credenciais invalidas.
+    diego (desabilitado) com senha certa
+       EXCECAO: Usuario desabilitado. Acesso negado.
+    diego (desabilitado) com senha errada
+       EXCECAO: Credenciais invalidas.
+    campo vazio
+       EXCECAO: Usuario ou e-mail e obrigatorio.
+     Leitura:
+        admin / e-mail ........................ passou pelos 3 elos sem ninguem aceitar -> devolveu o Usuario
+        fantasma .............................. o 1o elo aceitou (usuario null) -> "Credenciais invalidas."
+        senha errada .......................... o 1o passou, o 2o aceitou -> "Credenciais invalidas."
+        diego com senha certa ................. 1o e 2o passaram, o 3o aceitou -> "Usuario desabilitado. Acesso negado."
+        diego com senha errada ................ o 2o aceitou antes do 3o -> "Credenciais invalidas." (nao revela que esta desabilitado)
+        campo vazio ........................... nem entra na corrente: Validacao.exigirTexto barra antes
+
+4.8  Para ACRESCENTAR uma regra nova depois (e a vantagem do padrao)
+        1. crie a classe  XxxHandler extends ValidadorLoginHandler  com aceita() e resolver()
+        2. no construtor do AutenticacaoService:  crie o objeto e uma linha  elo.setProximo(novo)
+        Nao mexe em nenhum handler existente, no presenter nem na tela.
+
+
+#####################################################################################################
+PARTE 5 - O QUE FOI TESTADO E O QUE NAO FOI
+#####################################################################################################
+
+Testado (compilacao com javac, Java 21, e execucao em console):
+   - Singleton: mesma instancia nas duas chamadas.
+   - States genericos: todas as transicoes da parte 2.8, inclusive a recusa de operacao invalida e a permanencia em inclusao
+     quando incluir() falha.
+   - Chain: os 7 casos da parte 4.7.
+   - ClienteService (singleton + Validacao): cliente com cidade vazia e recusado; cliente valido salva e nasce PRATA.
+Compilado mas NAO executado na tela:
+   - ClientePresenter e CategoriaPresenter (precisam de janela; o ambiente de teste nao tem tela).
+   - Eles dependem de a view ter os getters listados. Na CategoriaView real eles existem; a ClienteView real voce cria no NetBeans.
+Nao verificado:
+   - A aparencia das telas, o foco de teclado, e o comportamento de clicar nas linhas da tabela com o mouse
+     (a logica do listener foi escrita com a flag de protecao, mas so o uso real confirma).

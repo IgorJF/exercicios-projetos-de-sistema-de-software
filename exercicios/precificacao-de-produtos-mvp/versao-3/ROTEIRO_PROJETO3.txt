@@ -1,0 +1,845 @@
+ROTEIRO DO PROJETO 3 - POC DELIVERY (Solicitacao de Mudanca #1 + reaproveitamento do projeto2)
+=====================================================================================
+
+Como usar: va na ordem. No fim de cada FASE faca Clean and Build (Shift+F11). Se compilar, siga.
+Cada linha comeca com um verbo: CRIE / ALTERE / REMOVA / FACA / ADICIONE / LIGUE.
+
+
+-------------------------------------------------------------------------------------
+0. REGRAS DE OURO (e o que resolve a sua reclamacao dos construtores gigantes)
+-------------------------------------------------------------------------------------
+
+R1. Nenhum Presenter e nenhum Service recebe repositorio no construtor.
+    Os repositorios em memoria viram SINGLETON (padrao da aula, "Singleton (criacao)"): so existe UMA lista
+    de usuarios e UMA lista de clientes no programa inteiro, que e exatamente o problema que o Singleton resolve.
+    Quem precisa do repositorio chama  XRepository.getInstance().
+    Resultado: LoginPresenter(), ClientePresenter(), UsuarioPresenter(), ClienteService()... todos sem parametro.
+    O unico presenter com parametro e TelaPrincipalPresenter(Usuario usuario).
+R2. Presenter NUNCA importa repository. Presenter fala so com View e Service.
+R3. O try/catch + JOptionPane que se repetia em CADA botao (a "classe anonima" gigante) vira UMA classe
+    (TratadorDeAcao) e cada botao vira UMA linha. (DRY)
+R4. UM unico conjunto de classes State para os modos Visualizacao / Inclusao / Edicao, usado por TODAS as telas
+    mestre-detalhe (Clientes, Usuarios, Categorias). No projeto2 eram 3 classes para Categoria + 3 para Produto
+    + 2 bases, quase identicas. (DRY)
+R5. Regra de negocio mora no Model ou no Service. Presenter so le tela, chama service, escreve na tela.
+R6. Demeter: o presenter nao faz usuario.getPerfil().podeGerenciarUsuarios(). Faz usuario.podeGerenciarUsuarios()
+    (o Usuario repassa para o perfil). Mesma ideia para cliente.getNomeTipo().
+R7. Nada de "if (perfil.equals(\"Cliente\"))". Quem decide e o Strategy do perfil.
+R8. Construtor de entidade so recebe dados. Validacao fica no Service (assim a tela pode mostrar a mensagem).
+R9. Texto vazio de JTextField e "" e NAO null. Validar sempre com isBlank() (o ClienteService atual testa == null
+    e nunca falha).
+
+Padroes usados (os que voces estudaram):
+  Strategy ................ perfil do usuario (Administrador / Atendente / Cliente)
+  State ................... tipo do cliente (Bronze/Prata/Ouro/Diamante) e modo da tela (Visualizacao/Inclusao/Edicao)
+  Chain of Responsibility . validacoes da autenticacao (inexistente -> senha errada -> desabilitado)
+  Singleton ............... repositorios em memoria
+
+
+-------------------------------------------------------------------------------------
+1. O QUE JA EXISTE E O QUE FAZER COM CADA COISA
+-------------------------------------------------------------------------------------
+
+PROJETO3 (atual)
+  pom.xml ........................... REAPROVEITAR igual (Java 21, mainClass br.ufes.projeto3.Projeto3)
+  Projeto3.java ..................... REFAZER o main (fase 9)
+  model/Cliente ..................... ALTERAR (fase 2)
+  model/Usuario ..................... ALTERAR (fase 2) - tirar o boolean status do construtor
+  strategy/IPerfilUsuarioStrategy ... ALTERAR (3 metodos novos)
+  strategy/UsuarioAdministrador... .. ALTERAR
+  strategy/UsuarioAtendente... ...... ALTERAR
+  strategy/TipoCliente + 4 tipos .... REAPROVEITAR (sao o State do cliente), mas corrigir bugs e mover de pacote
+  repository/* ...................... ALTERAR para Singleton; remover editar() vazio do ClienteRepository
+  service/AutenticacaoSenha... ...... REFAZER o corpo com a Chain of Responsibility (renomear)
+  service/ClienteService ............ ALTERAR (validacao com isBlank, atualizar, excluir com regra)
+  service/UsuarioService ............ REFAZER (o atual confere nome de usuario contra e-mail e vice-versa)
+  view/LoginView .................... TROCAR pelo LoginView de projeto2/antigo (ja tem JPasswordField)
+
+PROJETO2 (tentativa 1) - o que vale levar
+  model/Categoria, Produto, HistoricoPreco ......... REAPROVEITAR sem mexer
+  repository/ (Categoria, Produto, Historico) ...... REAPROVEITAR, so virar Singleton
+  service/CategoriaService, ProdutoService,
+          CalculoPrecoService, ValidadorDatasService  REAPROVEITAR, so construtor sem parametro
+  seeder/Seeder (listas de categorias e produtos) .. REAPROVEITAR os dados (copiar os metodos)
+  view/ (5 telas: Categoria, Produto, BuscaProduto,
+         ProdutoHistorico, CalculoMargemPreco) ..... REAPROVEITAR copiando .java + .form juntos
+  presenter/ (Categoria, Produto, BuscaProduto,
+         ProdutoHistorico, CalculoMargemPreco) ..... REAPROVEITAR com a limpeza da PARTE B
+  state/ProdutoState + 3 filhos .................... REAPROVEITAR (cancelar do produto fecha a tela, e diferente)
+  state/CategoriaState + 3 filhos .................. DESCARTAR (vira o State generico da fase 6)
+  presenter/TelaPrincipalPresenter, Projeto2.java .. DESCARTAR (refeitos)
+  GUIA_DO_PROJETO.md ............................... so consulta
+  antigo/ (tudo) ................................... DESCARTAR, exceto view/LoginView.java + LoginView.form
+
+Defeitos que existem hoje no projeto3 e que o roteiro ja corrige:
+  - TipoClientePrata/Ouro/Bronze: a condicao  tipoAtual.equals("Prata") || total >= 100  e SEMPRE verdadeira.
+  - "Diamanete" (typo) e "Nao a como" (typo).
+  - Usuario.status so boolean no construtor: a especificacao exige mudar status apenas por Habilitar/Desabilitar.
+  - AutenticacaoService diz "Login invalido" e "Senha invalida" separado: a especificacao quer mensagem unica
+    de credenciais invalidas (nao revelar qual dos dois errou).
+  - UsuarioService.salvar procura o nome de usuario na busca por e-mail tambem.
+  - ClienteRepository.editar() esta vazio.
+  - LoginView.txtSenha e JTextField (mostra a senha digitada).
+
+
+-------------------------------------------------------------------------------------
+2. DECISOES QUE EU TOMEI (voce pode mudar, mas o roteiro assume isso)
+-------------------------------------------------------------------------------------
+
+D1. Repositorios Singleton (explicado na regra R1).
+D2. "Calcular margem de lucro" fica no menu OPERACAO. O novo menu Dados da Mudanca #1 nao tem esse item e a
+    Mudanca diz que o calculo de preco continua valendo.
+D3. Entregadores e Taxas de entrega: itens do menu criados e DESABILITADOS (nao existe tela para eles ainda).
+D4. Painel da tela principal (indicadores, ultimos pedidos, atalhos): NAO fazer agora. A especificacao diz que
+    esses blocos devem refletir servicos reais e ainda nao existe pedido. Fazer so: boas-vindas, usuario, Sair.
+D5. Perfil Cliente: ve apenas o menu Operacao (vazio por enquanto). Nao ve Dados nem Usuarios.
+D6. Excluir cliente que esta associado a algum usuario: BLOQUEAR com mensagem. (A especificacao nao fala; evita
+    usuario Cliente apontando para cliente apagado.)
+D7. Na edicao de usuario, senha em branco = manter a senha atual. Preenchida = valida confirmacao e troca.
+D8. O perfil Administrador nao pode ser atribuido nem retirado de ninguem (so existe o do Seeder).
+D9. Promover/rebaixar tipo de cliente: NAO implementar agora. A Mudanca #1 so exige comecar em PRATA e exibir.
+D10. Usuarios novos nascem Habilitados.
+
+
+-------------------------------------------------------------------------------------
+3. PACOTES FINAIS (br.ufes.*)
+-------------------------------------------------------------------------------------
+
+  model ........ Usuario, Cliente  (+ Categoria, Produto, HistoricoPreco na parte B)
+  strategy ..... IPerfilUsuarioStrategy, UsuarioAdministradorStrategy, UsuarioAtendenteStrategy,
+                 UsuarioClienteStrategy, Perfis
+  state ........ TipoCliente, TipoClienteBronze/Prata/Ouro/Diamante,
+                 IModoTelaPresenter, ModoTela, VisualizacaoState, InclusaoState, EdicaoState
+                 (+ ProdutoState e filhos na parte B)
+  chain ........ TentativaLogin, ValidadorLoginHandler, UsuarioInexistenteHandler,
+                 SenhaIncorretaHandler, UsuarioDesabilitadoHandler
+  repository ... IUsuarioRepository, UsuarioRepository, IClienteRepository, ClienteRepository
+  service ...... AutenticacaoService, UsuarioService, ClienteService
+  util ......... Validacao
+  seeder ....... Seeder
+  presenter .... TratadorDeAcao, LoginPresenter, TelaPrincipalPresenter, ClientePresenter, UsuarioPresenter
+  view ......... LoginView, TelaPrincipal, ClienteView, UsuarioView
+  projeto3 ..... Projeto3 (main)
+
+
+=====================================================================================
+PARTE A - MUDANCA #1 (Login, Tela principal, Clientes, Usuarios)
+=====================================================================================
+
+
+-------------------------------------------------------------------------------------
+FASE 1 - Utilitarios (2 classes pequenas que evitam repeticao)
+-------------------------------------------------------------------------------------
+
+1.1  CRIE o pacote br.ufes.util
+1.2  CRIE a classe Validacao (pacote util)
+1.3  CRIE o metodo estatico  void exigirTexto(String valor, String campo)  na classe Validacao
+1.4  FACA o metodo lancar IllegalArgumentException(campo + " e obrigatorio.") quando valor == null
+     OU valor.isBlank()
+
+1.5  CRIE a classe TratadorDeAcao (pacote presenter)
+1.6  CRIE o metodo estatico  void ligar(Component tela, AbstractButton botao, Runnable acao)
+1.7  FACA o metodo registrar no botao um ActionListener (lambda) que:
+        - executa acao.run() dentro de um try
+        - no catch (Exception ex) mostra JOptionPane.showMessageDialog(tela, "Falha: " + ex.getMessage())
+     Esqueleto:
+        botao.addActionListener(e -> {
+            try { acao.run(); }
+            catch (Exception ex) { JOptionPane.showMessageDialog(tela, "Falha: " + ex.getMessage()); }
+        });
+     (JMenuItem tambem e AbstractButton, entao serve para itens de menu.)
+     Depois disso, ligar um botao em qualquer presenter e UMA linha:
+        TratadorDeAcao.ligar(view, view.getBtnSalvar(), () -> modo.salvar());
+
+
+-------------------------------------------------------------------------------------
+FASE 2 - Model: Strategy de perfil, State do cliente, Cliente, Usuario
+-------------------------------------------------------------------------------------
+
+--- 2A. Strategy do perfil (pacote strategy) ---
+
+2.1  ALTERE a interface IPerfilUsuarioStrategy, deixando exatamente estes 5 metodos:
+        String perfilUsuario();
+        boolean podeGerenciarUsuarios();
+        boolean podeAcessarDados();          <- e o antigo podeGerenciarProdutos, renomeie (Produtos, Categorias, Clientes)
+        boolean exigeClienteAssociado();
+        boolean isProtegido();               <- true = nao pode ser desabilitado nem excluido
+2.2  ALTERE UsuarioAdministradorStrategy:
+        perfilUsuario() = "Administrador"; podeGerenciarUsuarios() = true; podeAcessarDados() = true;
+        exigeClienteAssociado() = false; isProtegido() = true
+2.3  ALTERE UsuarioAtendenteStrategy:
+        perfilUsuario() = "Atendente"; podeGerenciarUsuarios() = false; podeAcessarDados() = true;
+        exigeClienteAssociado() = false; isProtegido() = false
+2.4  CRIE UsuarioClienteStrategy implements IPerfilUsuarioStrategy:
+        perfilUsuario() = "Cliente"; podeGerenciarUsuarios() = false; podeAcessarDados() = false;
+        exigeClienteAssociado() = true; isProtegido() = false
+2.5  ADICIONE nas 3 classes de perfil o metodo  public String toString() { return perfilUsuario(); }
+     (o JComboBox da tela de usuarios usa o toString para escrever cada item)
+2.6  CRIE a classe Perfis (pacote strategy) so com constantes e um metodo:
+        public static final IPerfilUsuarioStrategy ADMINISTRADOR = new UsuarioAdministradorStrategy();
+        public static final IPerfilUsuarioStrategy ATENDENTE = new UsuarioAtendenteStrategy();
+        public static final IPerfilUsuarioStrategy CLIENTE = new UsuarioClienteStrategy();
+        public static List<IPerfilUsuarioStrategy> todos() { return List.of(ADMINISTRADOR, ATENDENTE, CLIENTE); }
+     Por que: as estrategias nao guardam dados, entao uma instancia de cada basta. E o combo so seleciona o
+     perfil certo (setSelectedItem) se for a MESMA instancia que o usuario guarda.
+
+--- 2B. State do tipo de cliente (pacote state) ---
+
+2.7  MOVA TipoCliente, TipoClienteBronze, TipoClientePrata, TipoClienteOuro, TipoClienteDiamante de br.ufes.strategy
+     para br.ufes.state (botao direito na classe > Refactor > Move). Elas sao State (igual a Porta/Estado da aula),
+     nao Strategy.
+2.8  ALTERE o metodo tipoAtualCliente() das 4 classes para devolver em MAIUSCULAS: "BRONZE", "PRATA", "OURO",
+     "DIAMANTE" (a especificacao mostra PRATA em maiusculas; corrige tambem o typo "Diamanete").
+2.9  Os metodos promoverTipoCliente()/rebaixarTipoCliente() (Decisao D9):
+     - se os numeros 50/100/200 vieram de alguma especificacao que voce tem: mantenha, mas REMOVA da condicao a
+       parte  cliente.getTipoCliente().tipoAtualCliente().equals(...) ||   (ela deixa o if sempre verdadeiro);
+       fica so  if (cliente.getTotalCompras() >= 100)
+     - se foi chute: apague os metodos das 4 subclasses e deixe so na base TipoCliente (o throw padrao). Voce
+       implementa quando a regra de classificacao aparecer.
+     Corrija o texto "Nao a como" para "Nao ha como".
+
+--- 2C. Cliente (pacote model) ---
+
+2.10 ALTERE Cliente: mantenha os campos nomeCliente, logradouro, bairro, cidade, uf, tipoCliente.
+2.11 RENOMEIE o campo totalCompradoHistorico para totalCompras (e getTotalCompras()).
+2.12 REMOVA setTotalCompradoHistorico (o nome mente: ele soma). CRIE no lugar o metodo
+        public void registrarCompra(double valor)  { this.totalCompras += valor; }
+2.13 Construtor: Cliente(String nomeCliente, String logradouro, String bairro, String cidade, String uf)
+     FACA o construtor atribuir os 5 campos e iniciar  tipoCliente = new TipoClientePrata(this)   (BR07: todo novo
+     cliente nasce PRATA). NAO valide aqui (regra R8).
+2.14 CRIE o metodo  public String getNomeTipo()  { return tipoCliente.tipoAtualCliente(); }   (Demeter)
+2.15 MANTENHA setTipoCliente(TipoCliente) publico (as classes State usam).
+2.16 CRIE o metodo  public void atualizarDados(Cliente novosDados)  que copia nomeCliente, logradouro, bairro,
+     cidade e uf de novosDados para this. (NAO copia tipo nem total.)
+2.17 CRIE  public String toString() { return nomeCliente; }   (usado pelo combo "Cliente associado")
+
+--- 2D. Usuario (pacote model) ---
+
+2.18 ALTERE Usuario: campos nome, nomeUsuario, email, senha, perfil (IPerfilUsuarioStrategy),
+     habilitado (boolean, ja iniciado em true), clienteAssociado (Cliente).
+2.19 Construtor: Usuario(String nome, String nomeUsuario, String email, String senha, IPerfilUsuarioStrategy perfil)
+     (5 parametros, SEM status). Nao valida.
+2.20 MANTENHA os getters getNome(), getNomeUsuario(), getEmail(), getPerfil(), getClienteAssociado() e
+     setClienteAssociado(Cliente). NAO crie getSenha().
+2.21 CRIE os metodos que repassam para o perfil (Demeter):
+        public String getNomePerfil()              -> perfil.perfilUsuario()
+        public boolean podeGerenciarUsuarios()     -> perfil.podeGerenciarUsuarios()
+        public boolean podeAcessarDados()          -> perfil.podeAcessarDados()
+        public boolean exigeClienteAssociado()     -> perfil.exigeClienteAssociado()
+        public boolean isProtegido()               -> perfil.isProtegido()
+2.22 CRIE  public String getNomeClienteAssociado()  -> "" se clienteAssociado == null, senao o nome do cliente
+     (a tabela de usuarios usa isso).
+2.23 CRIE  public boolean isHabilitado()  e  public String getStatus()  -> "Habilitado" ou "Desabilitado".
+2.24 CRIE  public void habilitar()  { habilitado = true; }
+2.25 CRIE  public void desabilitar()  e FACA:
+        - ADICIONE a excecao IllegalArgumentException("O Administrador nao pode ser desabilitado.") se isProtegido()
+        - senao habilitado = false
+     (BR10: so se muda status por habilitar/desabilitar. NAO existe setStatus.)
+2.26 MANTENHA  public boolean autenticarSenha(String senhaInformada)  { return senha.equals(senhaInformada); }
+2.27 CRIE  public void atualizarDados(Usuario novosDados)  e FACA copiar nome, nomeUsuario, email, perfil e
+     clienteAssociado de novosDados para this; e SO trocar a senha se novosDados.senha nao estiver em branco
+     (acesso a novosDados.senha e permitido, e a mesma classe). (Decisao D7)
+2.28 CRIE em Usuario mais 2 metodos, para o Service validar a senha sem precisar de getSenha():
+        public boolean senhaEstaEmBranco()              -> senha == null || senha.isBlank()
+        public boolean senhaConfere(String confirmacao) -> senha.equals(confirmacao)
+
+Compile (Shift+F11). Vai dar erro nos repositorios/servicos antigos: ignore, voce refaz nas proximas fases.
+
+
+-------------------------------------------------------------------------------------
+FASE 3 - Repositorios em memoria (Singleton)
+-------------------------------------------------------------------------------------
+
+3.1  ALTERE IUsuarioRepository, deixando:
+        void salvar(Usuario usuario);
+        List<Usuario> listar();
+        void excluir(Usuario usuario);
+        Usuario buscarPorNomeUsuario(String nomeUsuario);
+        Usuario buscarPorEmail(String email);
+        Usuario buscarPorEmailOuNomeUsuario(String login);
+3.2  ALTERE IClienteRepository, deixando:  void salvar(Cliente)  /  List<Cliente> listar()  /  void excluir(Cliente)
+     (REMOVA editar e buscarPorNome: editar nao faz nada porque a lista guarda a REFERENCIA, entao mudar o objeto
+     ja muda o que esta guardado.)
+3.3  ALTERE UsuarioRepository para Singleton. Esqueleto (e o da aula, com getInstance):
+        private static UsuarioRepository instancia;
+        private List<Usuario> usuarios = new ArrayList<>();
+        private UsuarioRepository() { }
+        public static UsuarioRepository getInstance() {
+            if (instancia == null) { instancia = new UsuarioRepository(); }
+            return instancia;
+        }
+3.4  FACA em UsuarioRepository:
+        salvar  -> usuarios.add(usuario)
+        listar  -> return new ArrayList<>(usuarios)   (copia: ninguem mexe na lista interna)
+        excluir -> usuarios.remove(usuario)
+        buscarPorNomeUsuario -> for-each, equalsIgnoreCase no getNomeUsuario(), devolve o primeiro ou null
+        buscarPorEmail       -> igual, com getEmail()
+        buscarPorEmailOuNomeUsuario(login) -> tenta buscarPorNomeUsuario(login); se null, devolve
+                                               buscarPorEmail(login)
+3.5  ALTERE ClienteRepository para Singleton (mesmo esqueleto, getInstance) com salvar / listar (copia) / excluir.
+3.6  Os dois construtores sao PRIVATE. Ninguem mais faz  new UsuarioRepository().
+
+
+-------------------------------------------------------------------------------------
+FASE 4 - Chain of Responsibility da autenticacao (pacote chain)
+-------------------------------------------------------------------------------------
+
+Mesma estrutura do slide TratadorSolicitacaoHandler: cada handler decide se "aceita" (reconheceu um problema), e
+se aceitar, "resolve" (lanca a excecao). Se nao aceitar, passa para o proximo. Se chegar ao fim da cadeia sem
+ninguem aceitar, esta tudo valido.
+
+4.1  CRIE o pacote br.ufes.chain
+4.2  CRIE a classe TentativaLogin com campos Usuario usuario e String senha, construtor
+     TentativaLogin(Usuario usuario, String senha) e os 2 getters.
+4.3  CRIE a classe abstrata ValidadorLoginHandler com:
+        private ValidadorLoginHandler proximo;
+        public void setProximo(ValidadorLoginHandler proximo)
+        public void tratar(TentativaLogin tentativa)  { if (aceita(tentativa)) { resolver(tentativa); }
+                                                        else if (proximo != null) { proximo.tratar(tentativa); } }
+        protected abstract boolean aceita(TentativaLogin tentativa);
+        protected abstract void resolver(TentativaLogin tentativa);
+4.4  CRIE UsuarioInexistenteHandler extends ValidadorLoginHandler:
+        aceita  -> tentativa.getUsuario() == null
+        resolver -> throw new IllegalArgumentException("Credenciais invalidas.")
+4.5  CRIE SenhaIncorretaHandler extends ValidadorLoginHandler:
+        aceita  -> !tentativa.getUsuario().autenticarSenha(tentativa.getSenha())
+                   (aqui o usuario nunca e null: o handler anterior ja tratou)
+        resolver -> throw new IllegalArgumentException("Credenciais invalidas.")
+        (mensagem IGUAL a do anterior, de proposito: Cenario 4 pede mensagem unica)
+4.6  CRIE UsuarioDesabilitadoHandler extends ValidadorLoginHandler:
+        aceita  -> !tentativa.getUsuario().isHabilitado()
+        resolver -> throw new IllegalArgumentException("Usuario desabilitado. Acesso negado.")
+        (fica DEPOIS da senha: quem erra a senha nao descobre se a conta esta desabilitada)
+
+
+-------------------------------------------------------------------------------------
+FASE 5 - Services (construtores sem parametro; cada um pega o que precisa nos Singletons)
+-------------------------------------------------------------------------------------
+
+--- 5A. AutenticacaoService ---
+
+5.1  RENOMEIE AutenticacaoSenhaUsuarioService para AutenticacaoService.
+5.2  Campos: IUsuarioRepository usuarioRepository  e  ValidadorLoginHandler cadeia.
+5.3  Construtor SEM parametro. FACA:
+        - usuarioRepository = UsuarioRepository.getInstance()
+        - crie os 3 handlers, e monte a cadeia como no AtendimentoSuporteService da aula:
+          inexistente.setProximo(senhaIncorreta);  senhaIncorreta.setProximo(desabilitado);
+        - cadeia = inexistente  (o primeiro da fila)
+5.4  CRIE  public Usuario autenticar(String login, String senha)  e FACA:
+        - ADICIONE Validacao.exigirTexto(login, "Usuario ou e-mail") e Validacao.exigirTexto(senha, "Senha")
+          (Cenario 6: campos obrigatorios, nenhuma tentativa e feita)
+        - busque  Usuario usuario = usuarioRepository.buscarPorEmailOuNomeUsuario(login.trim())
+        - chame  cadeia.tratar(new TentativaLogin(usuario, senha))
+        - devolva usuario
+     Quem chama so recebe um Usuario valido ou uma IllegalArgumentException. Nao existe "return null".
+
+--- 5B. ClienteService ---
+
+5.5  Campos: IClienteRepository clienteRepository  e  IUsuarioRepository usuarioRepository
+5.6  Construtor SEM parametro: pega ClienteRepository.getInstance() e UsuarioRepository.getInstance().
+5.7  CRIE o metodo privado  void validar(Cliente cliente)  e FACA:
+        - Validacao.exigirTexto(cliente.getNomeCliente(), "Nome")
+        - o mesmo para Logradouro, Bairro, Cidade e UF
+        - ADICIONE a excecao IllegalArgumentException("A UF deve ter 2 letras.") se uf.trim().length() != 2
+5.8  CRIE  public void cadastrar(Cliente cliente)  -> validar(cliente); clienteRepository.salvar(cliente)
+5.9  CRIE  public void atualizar(Cliente original, Cliente novosDados)  e FACA:
+        - ADICIONE a excecao IllegalArgumentException("Nenhum cliente selecionado.") se original == null
+        - validar(novosDados)  PRIMEIRO (Regra 8 da especificacao: operacao invalida nao altera dados)
+        - original.atualizarDados(novosDados)
+5.10 CRIE  public void excluir(Cliente cliente)  e FACA:
+        - percorra usuarioRepository.listar(); se algum u.getClienteAssociado() == cliente, ADICIONE a excecao
+          IllegalArgumentException("Este cliente esta associado a um usuario e nao pode ser excluido.")  (D6)
+        - clienteRepository.excluir(cliente)
+5.11 CRIE  public List<Cliente> listar()  -> clienteRepository.listar()
+5.12 CRIE  public double totalDeCompras(Cliente cliente)  -> cliente.getTotalCompras()
+     (Hoje e so repasse. A tela pede o valor "do servico responsavel": quando existirem pedidos, e AQUI que a
+     soma dos pedidos entra, sem mexer na tela.)
+
+--- 5C. UsuarioService ---
+
+5.13 Campo: IUsuarioRepository usuarioRepository. Construtor SEM parametro (UsuarioRepository.getInstance()).
+5.14 CRIE  public List<Usuario> listar()
+5.15 CRIE  public void incluir(Usuario novo, String confirmacaoSenha)  e FACA:
+        - validar(novo, confirmacaoSenha, null, true)
+        - usuarioRepository.salvar(novo)
+5.16 CRIE  public void atualizar(Usuario original, Usuario novosDados, String confirmacaoSenha)  e FACA:
+        - ADICIONE a excecao IllegalArgumentException("Nenhum usuario selecionado.") se original == null
+        - validar(novosDados, confirmacaoSenha, original, false)
+        - original.atualizarDados(novosDados)
+5.17 CRIE  public void excluir(Usuario usuario)  e FACA:
+        - ADICIONE a excecao IllegalArgumentException("O Administrador nao pode ser excluido.") se isProtegido()
+        - usuarioRepository.excluir(usuario)
+        (BR11: nao mexe em cliente nenhum: o cliente e outro objeto, fica cadastrado.)
+5.18 CRIE  public void habilitar(Usuario u)  -> u.habilitar()
+     CRIE  public void desabilitar(Usuario u) -> u.desabilitar()   (a excecao do admin ja vem do Model)
+5.19 CRIE o metodo privado  void validar(Usuario candidato, String confirmacao, Usuario original, boolean senhaObrigatoria)
+     que so CHAMA 5 metodos privados curtos, nesta ordem:
+        validarObrigatorios(candidato)
+        validarSenha(candidato, confirmacao, senhaObrigatoria)
+        validarPerfil(candidato, original)
+        validarCliente(candidato)
+        validarUnicidade(candidato, original)
+5.20 FACA validarObrigatorios: Validacao.exigirTexto para "Nome completo", "E-mail", "Nome de usuario".
+     ADICIONE a excecao IllegalArgumentException("E-mail invalido.") se o e-mail nao contem "@".
+5.21 FACA validarSenha(Usuario candidato, String confirmacao, boolean obrigatoria):
+        - ADICIONE a excecao IllegalArgumentException("Informe a senha.") se obrigatoria && candidato.senhaEstaEmBranco()
+        - ADICIONE a excecao IllegalArgumentException("As senhas nao conferem.") se
+          !candidato.senhaEstaEmBranco() && !candidato.senhaConfere(confirmacao)
+        (senhaEstaEmBranco() e senhaConfere() sao os 2 metodos que voce criou em Usuario no passo 2.28; o Service
+        nunca le a senha, so pergunta ao Usuario.)
+5.22 FACA validarPerfil:
+        - ADICIONE a excecao IllegalArgumentException("Selecione o perfil do usuario.") se candidato.getPerfil() == null
+        - boolean eraAdmin = original != null && original.isProtegido();
+        - ADICIONE a excecao IllegalArgumentException("O perfil Administrador nao pode ser atribuido nem retirado.")
+          se candidato.isProtegido() != eraAdmin     (D8: pega os dois casos, criar admin e rebaixar admin)
+5.23 FACA validarCliente:
+        - se candidato.exigeClienteAssociado() e candidato.getClienteAssociado() == null:
+          ADICIONE a excecao IllegalArgumentException("Selecione o cliente associado ao usuario.")
+        - se NAO exige: candidato.setClienteAssociado(null)   (Atendente/Admin nunca guardam cliente)
+5.24 FACA validarUnicidade:
+        - Usuario porNome = usuarioRepository.buscarPorNomeUsuario(candidato.getNomeUsuario());
+          ADICIONE a excecao IllegalArgumentException("Nome de usuario ja cadastrado.") se porNome != null && porNome != original
+        - o mesmo com buscarPorEmail e a mensagem "E-mail ja cadastrado."
+        (porNome != original deixa o usuario salvar sem mudar o proprio nome de usuario)
+
+
+-------------------------------------------------------------------------------------
+FASE 6 - State generico dos modos de tela (pacote state)  -> serve Clientes, Usuarios e Categorias
+-------------------------------------------------------------------------------------
+
+Mesma estrutura da Porta/Estado da aula: contexto (presenter) guarda o estado atual, delega e troca de estado.
+
+6.1  CRIE a interface IModoTelaPresenter (pacote state) com 7 metodos:
+        void setModo(ModoTela modo);
+        void modoVisualizacao();
+        void modoInclusao();
+        void modoEdicao();
+        void incluir();
+        void atualizar();
+        void excluirSelecionado();
+     (Todo presenter mestre-detalhe vai implementar esta interface. Assim os estados nao dependem de um presenter
+     especifico, e uma unica familia de classes serve todas as telas.)
+6.2  CRIE a classe abstrata ModoTela com  protected IModoTelaPresenter presenter  e construtor ModoTela(IModoTelaPresenter).
+6.3  FACA ModoTela ter 5 metodos que por padrao lancam RuntimeException:
+        novo(), editar(), excluir(), salvar(), cancelar()
+     mensagem:  "Nao e possivel executar esta operacao no modo de " + getNomeModo()
+     e CRIE o privado  getNomeModo()  -> this.getClass().getSimpleName()   (igual ao Estado da aula)
+6.4  CRIE VisualizacaoState extends ModoTela:
+        - construtor: super(presenter); presenter.modoVisualizacao();
+        - novo()    -> presenter.setModo(new InclusaoState(presenter))
+        - editar()  -> presenter.setModo(new EdicaoState(presenter))
+        - excluir() -> presenter.excluirSelecionado()
+6.5  CRIE InclusaoState extends ModoTela:
+        - construtor: super(presenter); presenter.modoInclusao();
+        - salvar()   -> presenter.incluir(); presenter.setModo(new VisualizacaoState(presenter));
+          (se incluir() lancar excecao, a segunda linha nao roda: a tela continua em inclusao com os dados digitados)
+        - cancelar() -> presenter.setModo(new VisualizacaoState(presenter))
+6.6  CRIE EdicaoState extends ModoTela:
+        - construtor: super(presenter); presenter.modoEdicao();
+        - salvar()   -> presenter.atualizar(); presenter.setModo(new VisualizacaoState(presenter));
+        - cancelar() -> presenter.setModo(new VisualizacaoState(presenter))
+
+
+-------------------------------------------------------------------------------------
+FASE 7 - Telas no NetBeans (editor visual; cada tela tem seu .form)
+-------------------------------------------------------------------------------------
+
+Dicas valem para todas as telas:
+  - Clique no componente > Properties > aba Code > "Variable Name" = o nome da lista abaixo.
+  - Depois de montar: Source > Insert Code (Alt+Insert) > Getter... > marque todos os componentes usados.
+  - Tabela: clique direito > Table Contents > Columns: coloque os titulos e DESMARQUE "Editable" em todas.
+    Em Properties da tabela: selectionMode = SINGLE_SELECTION.
+  - A View NAO tem logica nenhuma (Passive View). So componentes + getters.
+
+7.1  LoginView: DELETE o LoginView.java/.form do projeto3 e COPIE projeto2/antigo/src/main/java/br/ufes/view/
+     LoginView.java e LoginView.form para br.ufes.view do projeto3 (copie os DOIS arquivos).
+     Getters que ela tem: getBtnEntrar, getBtnFechar, getTxtSenha (JPasswordField), getTxtUsuarioOuEmail.
+     ALTERE o texto do rotulo para "Usuário ou e-mail:". title = "Sistema de Delivery - Autenticação".
+     Confira que NAO existe link de "esqueci a senha" e que so existem os 2 botoes.
+
+7.2  CRIE TelaPrincipal (New > JFrame Form), defaultCloseOperation = EXIT. Componentes:
+       JMenuBar com 3 JMenu:   menuOperacao ("Operação"), menuDados ("Dados"), menuUsuarios ("Usuários")
+       Dentro de menuOperacao: itemCalcularMargem ("Calcular margem de lucro")
+       Dentro de menuDados:    itemProdutos ("Produtos"), itemCategorias ("Categorias"), itemClientes ("Clientes"),
+                               itemEntregadores ("Entregadores"), itemTaxasEntrega ("Taxas de entrega")
+       Dentro de menuUsuarios: itemUsuarios ("Usuários")
+       NENHUM item com icone. NAO crie menus Relatorios nem Ajuda.
+       itemEntregadores e itemTaxasEntrega: desmarque a propriedade "enabled" (D3).
+       No corpo da janela: lblBemVindo ("Bem-vindo ao POC Delivery", fonte grande),
+                           lblUsuario ("Usuário: "), btnSair ("Sair").
+     Gere os getters de TODOS os menus/itens/labels/botao.
+
+7.3  CRIE ClienteView (JFrame Form). Titulo da janela "Clientes". Componentes:
+       lblModo (canto superior direito, texto "Modo: Visualização")
+       txtNomeCliente, txtLogradouro, txtBairro, txtCidade, txtUf
+       txtTipoCliente  e  txtTotalCompras  -> desmarque "editable" e "enabled" nos DOIS (so exibicao; sem combo!)
+       btnNovo, btnEditar, btnExcluir, btnSalvar, btnCancelar, btnFechar
+       tblClientes com colunas: Nome | Cidade | UF | Bairro | Tipo de cliente | Total de compras (R$)
+       (organize como a Figura 3: painel "Detalhes do Cliente", sub-painel "Endereço", painel "Clientes cadastrados")
+     Gere os getters (inclusive getLblModo e getTblClientes).
+
+7.4  CRIE UsuarioView (JFrame Form). Titulo "Usuários". Componentes:
+       lblModo
+       txtNomeCompleto, txtEmail, txtNomeUsuario
+       pwdSenha (JPasswordField) + btnMostrarSenha ("Mostrar")      <- lado a lado com o confirmar
+       pwdConfirmarSenha (JPasswordField) + btnMostrarConfirmacao ("Mostrar")
+       cmbPerfil (JComboBox)  -> aba Code > "Type Parameters" = <br.ufes.strategy.IPerfilUsuarioStrategy>
+       txtStatus (JTextField, desmarque "editable" e "enabled")
+       cmbClienteAssociado (JComboBox, LARGO para caber o nome) -> Type Parameters = <br.ufes.model.Cliente>
+       btnIncluirCliente ("Incluir cliente") ao lado do combo
+       btnNovo, btnEditar, btnExcluir, btnHabilitar, btnDesabilitar, btnSalvar, btnCancelar, btnFechar
+       tblUsuarios com colunas: Nome completo | E-mail | Usuário | Perfil | Cliente associado | Status
+     Esvazie os itens padrao dos dois combos (Model > apague "Item 1..4"). Gere os getters.
+     Status SEM cor (nao use renderer colorido).
+
+
+-------------------------------------------------------------------------------------
+FASE 8 - Presenters (a parte que mais assusta; siga a ordem de metodos)
+-------------------------------------------------------------------------------------
+
+--- 8A. LoginPresenter (construtor SEM parametro) ---
+
+8.1  CRIE LoginPresenter com campos LoginView view e AutenticacaoService autenticacaoService.
+8.2  Construtor LoginPresenter(): view = new LoginView(); autenticacaoService = new AutenticacaoService();
+     configuraView();
+8.3  CRIE configuraView() e FACA:
+        - view.setLocationRelativeTo(null)         (centraliza)
+        - view.setResizable(false)                 (nao maximiza)
+        - TratadorDeAcao.ligar(view, view.getBtnEntrar(), () -> entrar())
+        - view.getBtnFechar().addActionListener(e -> System.exit(0))      (Cenario 7: encerra, sem sessao)
+        - view.getRootPane().setDefaultButton(view.getBtnEntrar())        (Enter aciona Entrar)
+        - view.setVisible(true)
+8.4  CRIE o metodo privado entrar() e FACA:
+        - String identificacao = view.getTxtUsuarioOuEmail().getText()
+        - String senha = new String(view.getTxtSenha().getPassword())
+        - Usuario usuario = autenticacaoService.autenticar(identificacao, senha)
+          (se lancar excecao: o TratadorDeAcao mostra a mensagem e a tela de login continua aberta)
+        - view.dispose()
+        - new TelaPrincipalPresenter(usuario)
+
+--- 8B. TelaPrincipalPresenter (UNICO com parametro: o Usuario) ---
+
+8.5  CRIE TelaPrincipalPresenter com campos TelaPrincipal view e Usuario usuario.
+8.6  Construtor TelaPrincipalPresenter(Usuario usuario): guarda o usuario; view = new TelaPrincipal(); configuraView();
+8.7  CRIE configuraView() e FACA:
+        - view.setExtendedState(JFrame.MAXIMIZED_BOTH)                      (US18: abre maximizada)
+        - view.getLblUsuario().setText("Usuário: " + usuario.getNome() + " (" + usuario.getNomePerfil() + ")")
+        - aplicarPermissoes()
+        - ligar os itens (todos com TratadorDeAcao.ligar):
+            itemClientes   -> new ClientePresenter()
+            itemUsuarios   -> new UsuarioPresenter()
+            btnSair        -> sair()
+          (Produtos, Categorias e Calcular margem entram na PARTE B)
+        - view.setVisible(true)
+8.8  CRIE o metodo privado aplicarPermissoes() e FACA (so usa metodos do Usuario, Demeter):
+        - view.getMenuDados().setVisible(usuario.podeAcessarDados())
+        - view.getItemCalcularMargem().setVisible(usuario.podeAcessarDados())
+        - view.getMenuUsuarios().setVisible(usuario.podeGerenciarUsuarios())
+     (Atendente nao ve Usuarios; Cliente nao ve Dados nem Usuarios; Administrador ve tudo.)
+8.9  CRIE o metodo privado sair() e FACA: view.dispose(); new LoginPresenter();
+     (Cenario 7: encerra a sessao e volta ao login centralizado. A "sessao" e o proprio Usuario guardado; ao
+     descartar o presenter ele some.)
+
+--- 8C. ClientePresenter implements IModoTelaPresenter ---
+
+8.10 CRIE ClientePresenter com campos:
+        ClienteView view;  ClienteService clienteService;  ModoTela modo;
+        Cliente clienteSelecionado;  List<Cliente> clientesDaTabela = new ArrayList<>();
+        boolean atualizandoTela;
+8.11 Construtor ClientePresenter() (SEM parametro): view = new ClienteView(); clienteService = new ClienteService();
+        configuraView();
+        setModo(new VisualizacaoState(this));
+        view.setVisible(true);
+8.12 CRIE o publico setModo(ModoTela modo)  { this.modo = modo; }
+8.13 CRIE configuraView() e FACA:
+        - view.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE); view.setLocationRelativeTo(null)
+        - TratadorDeAcao.ligar(view, view.getBtnNovo(),     () -> modo.novo())
+        - TratadorDeAcao.ligar(view, view.getBtnEditar(),   () -> modo.editar())
+        - TratadorDeAcao.ligar(view, view.getBtnExcluir(),  () -> modo.excluir())
+        - TratadorDeAcao.ligar(view, view.getBtnSalvar(),   () -> modo.salvar())
+        - TratadorDeAcao.ligar(view, view.getBtnCancelar(), () -> modo.cancelar())
+        - TratadorDeAcao.ligar(view, view.getBtnFechar(),   () -> view.dispose())
+        - view.getTblClientes().getSelectionModel().addListSelectionListener(e -> {...}) que:
+             pega  int linha = view.getTblClientes().getSelectedRow();
+             SE e.getValueIsAdjusting() || atualizandoTela || linha == -1  -> return;
+             clienteSelecionado = clientesDaTabela.get(linha);
+             setModo(new VisualizacaoState(this));
+          (Cenario 2 de US19: selecionar na tabela = carregar no formulario e entrar em visualizacao.
+           A flag atualizandoTela evita laco: recarregar a tabela dispara o proprio listener.)
+8.14 CRIE o publico modoVisualizacao() e FACA, dentro de try { ... } finally { atualizandoTela = false; }:
+        - atualizandoTela = true
+        - listarNaTabela()                       (8.17)
+        - selecionarNaTabela()                   (8.18)
+        - carregarFormulario()                   (8.19)
+        - lblModo = "Modo: Visualização"
+        - bloqueie os 5 campos editaveis: setEnabled(false)
+        - view.getTblClientes().setEnabled(true)
+        - btnNovo habilitado; btnEditar e btnExcluir habilitados SE clienteSelecionado != null; btnFechar habilitado
+        - btnSalvar e btnCancelar desabilitados
+8.15 CRIE o publico modoInclusao() e FACA:
+        - clienteSelecionado = null; view.getTblClientes().clearSelection()
+        - limpe os 5 campos; txtTipoCliente = "PRATA"; txtTotalCompras = "0,00"   (Cenario 3)
+        - lblModo = "Modo: Inclusão"; libere os 5 campos (setEnabled(true))
+        - view.getTblClientes().setEnabled(false)       (nao deixa trocar de linha no meio da inclusao)
+        - SO btnSalvar e btnCancelar habilitados; Novo, Editar, Excluir e Fechar desabilitados
+8.16 CRIE o publico modoEdicao() e FACA:
+        - lblModo = "Modo: Edição"; libere os 5 campos; tabela setEnabled(false)
+        - os dados ja estao no formulario (nao recarregue: Cancelar depois recarrega do objeto original)
+        - SO btnSalvar e btnCancelar habilitados
+8.17 CRIE o privado listarNaTabela():
+        - clientesDaTabela = clienteService.listar()
+        - DefaultTableModel modelo = (DefaultTableModel) view.getTblClientes().getModel(); modelo.setRowCount(0)
+        - para cada cliente: modelo.addRow(new Object[]{ nome, cidade, uf, bairro, getNomeTipo(),
+          String.format("%.2f", clienteService.totalDeCompras(cliente)) })
+8.18 CRIE o privado selecionarNaTabela():  se clienteSelecionado != null, ache o indice na clientesDaTabela
+     (indexOf) e chame view.getTblClientes().setRowSelectionInterval(i, i).
+8.19 CRIE o privado carregarFormulario():  se clienteSelecionado == null, limpe os 7 campos; senao escreva
+     nome, logradouro, bairro, cidade, uf, getNomeTipo() e o total (clienteService.totalDeCompras).
+8.20 CRIE o publico incluir():
+        - clienteService.cadastrar(lerFormulario())
+        - clienteSelecionado = (o cliente que acabou de ser salvo: guarde a referencia em variavel local)
+        - JOptionPane.showMessageDialog(view, "Cliente salvo com sucesso.")
+     CRIE o privado lerFormulario():  new Cliente(txtNomeCliente.getText().trim(), ...logradouro, bairro, cidade, uf)
+     (5 parametros; e so uma leitura de tela, a validacao e do Service.)
+8.21 CRIE o publico atualizar():
+        - clienteService.atualizar(clienteSelecionado, lerFormulario())
+        - JOptionPane.showMessageDialog(view, "Cliente atualizado com sucesso.")
+8.22 CRIE o publico excluirSelecionado():
+        - ADICIONE a excecao IllegalArgumentException("Selecione um cliente.") se clienteSelecionado == null
+        - JOptionPane.showConfirmDialog(view, "Deseja realmente excluir o cliente " + nome + "?", ..., YES_NO_OPTION)
+        - se YES: clienteService.excluir(clienteSelecionado); clienteSelecionado = null;
+          setModo(new VisualizacaoState(this))     (Cenario 11: confirma, exclui, atualiza a tabela)
+8.23 CRIE o publico novo()  { modo.novo(); }     (a tela de usuarios usa para abrir direto em inclusao)
+8.24 CRIE o publico aoFechar(Runnable acao):
+        view.addWindowListener(new WindowAdapter() { public void windowClosed(WindowEvent e) { acao.run(); } });
+     (windowClosed e disparado pelo dispose(), tanto pelo botao Fechar quanto pelo X da janela)
+
+--- 8D. UsuarioPresenter implements IModoTelaPresenter ---
+
+8.25 CRIE UsuarioPresenter com campos:
+        UsuarioView view;  UsuarioService usuarioService;  ClienteService clienteService;  ModoTela modo;
+        Usuario usuarioSelecionado;  List<Usuario> usuariosDaTabela = new ArrayList<>();
+        boolean atualizandoTela;  boolean emEdicao;
+8.26 Construtor UsuarioPresenter() (SEM parametro): instancia view e os 2 services; configuraView();
+        carregarPerfis(); carregarClientes(); setModo(new VisualizacaoState(this)); view.setVisible(true);
+8.27 CRIE o publico setModo(ModoTela modo)
+8.28 CRIE carregarPerfis(): para cada p em Perfis.todos(): view.getCmbPerfil().addItem(p); depois setSelectedIndex(-1)
+8.29 CRIE carregarClientes():
+        - Cliente atual = (Cliente) view.getCmbClienteAssociado().getSelectedItem()
+        - removeAllItems(); para cada cliente de clienteService.listar(): addItem(cliente)
+        - setSelectedItem(atual)    (mantem a escolha quando a lista e recarregada)
+8.30 CRIE configuraView() e FACA, com TratadorDeAcao.ligar:
+        btnNovo -> modo.novo();  btnEditar -> modo.editar();  btnExcluir -> modo.excluir();
+        btnSalvar -> modo.salvar();  btnCancelar -> modo.cancelar();  btnFechar -> view.dispose();
+        btnHabilitar -> habilitarSelecionado();  btnDesabilitar -> desabilitarSelecionado();
+        btnIncluirCliente -> incluirCliente();
+        btnMostrarSenha -> alternarMascara(view.getPwdSenha(), view.getBtnMostrarSenha())
+        btnMostrarConfirmacao -> alternarMascara(view.getPwdConfirmarSenha(), view.getBtnMostrarConfirmacao())
+     + defaultCloseOperation DISPOSE_ON_CLOSE + setLocationRelativeTo(null)
+     + listener da tabela: IDENTICO ao 8.13 (usuariosDaTabela / usuarioSelecionado)
+     + view.getCmbPerfil().addActionListener(e -> atualizarCampoCliente())
+8.31 CRIE o privado alternarMascara(JPasswordField campo, JButton botao):
+        - se campo.getEchoChar() == 0: campo.setEchoChar('*'); botao.setText("Mostrar")
+        - senao: campo.setEchoChar((char) 0); botao.setText("Ocultar")     (Cenario 11)
+8.32 CRIE o privado atualizarCampoCliente():
+        - IPerfilUsuarioStrategy perfil = (IPerfilUsuarioStrategy) view.getCmbPerfil().getSelectedItem()
+        - boolean liberar = emEdicao && perfil != null && perfil.exigeClienteAssociado()
+        - cmbClienteAssociado.setEnabled(liberar); btnIncluirCliente.setEnabled(liberar)
+        - se emEdicao && !liberar: cmbClienteAssociado.setSelectedIndex(-1)    (Cenario 9: atendente nao tem cliente)
+8.33 CRIE o privado incluirCliente():
+        ClientePresenter clientes = new ClientePresenter();
+        clientes.aoFechar(() -> carregarClientes());
+        clientes.novo();
+     (Cenario 8: abre Clientes ja em inclusao; ao fechar, o combo e recarregado)
+8.34 CRIE o publico modoVisualizacao() (try/finally zerando atualizandoTela, igual ao 8.14) e FACA:
+        - emEdicao = false
+        - listarNaTabela(); selecionarNaTabela(); carregarFormulario()
+        - lblModo = "Modo: Visualização"; desabilite TODOS os campos, os 2 combos, os 2 botoes Mostrar e btnIncluirCliente
+        - nos dois campos de senha: setEchoChar('*') e setText("********")   (senha guardada nao e revelada)
+        - view.getTblUsuarios().setEnabled(true)
+        - btnNovo e btnFechar habilitados; btnSalvar e btnCancelar desabilitados
+        - boolean sel = usuarioSelecionado != null
+        - btnEditar.setEnabled(sel)
+        - btnExcluir.setEnabled(sel && !usuarioSelecionado.isProtegido())                       (Cenario 17)
+        - btnHabilitar.setEnabled(sel && !usuarioSelecionado.isHabilitado())
+        - btnDesabilitar.setEnabled(sel && usuarioSelecionado.isHabilitado() && !usuarioSelecionado.isProtegido())
+                                                                                                (Cenario 16)
+8.35 CRIE o publico modoInclusao() e FACA:
+        - emEdicao = true; usuarioSelecionado = null; tabela.clearSelection(); tabela.setEnabled(false)
+        - limpe os campos de texto e os dois de senha (setText("")), echo '*', cmbPerfil.setSelectedIndex(-1),
+          cmbClienteAssociado.setSelectedIndex(-1), txtStatus = "Habilitado"
+        - libere nome, e-mail, nome de usuario, senhas, botoes Mostrar e cmbPerfil
+        - atualizarCampoCliente()      (com perfil vazio, cliente e botao ficam desabilitados)
+        - lblModo = "Modo: Inclusão"; SO Salvar e Cancelar habilitados (todos os outros botoes desabilitados)
+8.36 CRIE o publico modoEdicao() e FACA:
+        - emEdicao = true; tabela.setEnabled(false)
+        - libere nome, e-mail, nome de usuario, senhas, botoes Mostrar
+        - limpe os dois campos de senha (setText("")) (D7: em branco = manter a atual)
+        - cmbPerfil.setEnabled(!usuarioSelecionado.isProtegido())      (admin continua admin)
+        - atualizarCampoCliente()
+        - lblModo = "Modo: Edição"; SO Salvar e Cancelar habilitados
+8.37 CRIE listarNaTabela()  (colunas: nome, email, nomeUsuario, getNomePerfil(), getNomeClienteAssociado(), getStatus())
+     e selecionarNaTabela()  (igual ao 8.17/8.18 com usuarios).
+8.38 CRIE carregarFormulario():
+        - se usuarioSelecionado == null: limpe tudo (inclusive combos com setSelectedIndex(-1))
+        - senao: nome, email, nomeUsuario nos campos; cmbPerfil.setSelectedItem(usuarioSelecionado.getPerfil());
+          cmbClienteAssociado.setSelectedItem(usuarioSelecionado.getClienteAssociado()) (se null: setSelectedIndex(-1));
+          txtStatus = usuarioSelecionado.getStatus()
+8.39 CRIE o privado lerFormulario() que devolve o Usuario candidato:
+        Usuario candidato = new Usuario(nome.trim(), nomeUsuario.trim(), email.trim(),
+                                        new String(view.getPwdSenha().getPassword()),
+                                        (IPerfilUsuarioStrategy) view.getCmbPerfil().getSelectedItem());
+        candidato.setClienteAssociado((Cliente) view.getCmbClienteAssociado().getSelectedItem());
+        return candidato;
+     CRIE o privado lerConfirmacao()  -> new String(view.getPwdConfirmarSenha().getPassword())
+8.40 CRIE o publico incluir():
+        Usuario novo = lerFormulario();
+        usuarioService.incluir(novo, lerConfirmacao());
+        usuarioSelecionado = novo;
+        JOptionPane.showMessageDialog(view, "Usuário salvo com sucesso.");
+8.41 CRIE o publico atualizar():
+        usuarioService.atualizar(usuarioSelecionado, lerFormulario(), lerConfirmacao());
+        JOptionPane.showMessageDialog(view, "Usuário atualizado com sucesso.");
+8.42 CRIE o publico excluirSelecionado():  mesma ideia do 8.22 com usuarioService.excluir(usuarioSelecionado).
+     Mensagem de confirmacao: "Deseja realmente excluir o usuario X?". Depois: usuarioSelecionado = null;
+     setModo(new VisualizacaoState(this)).
+8.43 CRIE o privado habilitarSelecionado():
+        usuarioService.habilitar(usuarioSelecionado); setModo(new VisualizacaoState(this));
+     CRIE o privado desabilitarSelecionado():
+        usuarioService.desabilitar(usuarioSelecionado); setModo(new VisualizacaoState(this));
+     (a tabela e os botoes sao refeitos pelo modoVisualizacao; sem codigo extra)
+
+
+-------------------------------------------------------------------------------------
+FASE 9 - Seeder e main
+-------------------------------------------------------------------------------------
+
+9.1  CRIE a classe Seeder (pacote seeder). SEM logica no construtor (o do projeto2 fazia o trabalho dentro do
+     construtor). Crie um metodo  public void executar()  que chama criarClientes() e criarUsuarios().
+9.2  CRIE o privado  Cliente cliente(String nome, String logradouro, String bairro, String cidade, String uf,
+     double totalCompras)  que:
+        - cria o Cliente, chama cliente.registrarCompra(totalCompras), salva em ClienteRepository.getInstance()
+        - devolve o cliente
+     (serve para o Seeder guardar a referencia e associar a um usuario)
+9.3  FACA criarClientes() chamar cliente(...) para os 10 clientes da Figura 3 (Ana Souza, Bruno Lima, Carlos Mendes,
+     Daniela Rocha, Eduardo Silva, Fernanda Costa, Gabriel Oliveira, Juliana Santos, Marcos Ribeiro, Patricia
+     Almeida), com cidade Alegre ou Guacui, UF "ES", e os totais da figura. Todos nascem PRATA sozinhos.
+     Declare no Seeder dois campos  private Cliente ana;  private Cliente bruno;  e guarde nelas o retorno de
+     cliente(...) para Ana Souza e Bruno Lima (o criarUsuarios() usa abaixo).
+9.4  CRIE o privado  Usuario usuario(String nome, String nomeUsuario, String email, String senha,
+     IPerfilUsuarioStrategy perfil)  que cria, salva em UsuarioRepository.getInstance() e devolve.
+9.5  FACA criarUsuarios():
+        - Administrador (OBRIGATORIO e o primeiro): "Administrador do Sistema", usuario "admin",
+          e-mail "admin@pocdelivery.com", senha "admin123", Perfis.ADMINISTRADOR. Habilitado (ja e o padrao).
+        - 2 atendentes: fernanda, ricardo (senha "123456", Perfis.ATENDENTE)
+        - 1 atendente DESABILITADO para testar o Cenario 5: "diego"; chame u.desabilitar() nele
+        - 2 clientes: anasouza e brunolima (Perfis.CLIENTE) e chame u.setClienteAssociado(ana) / (bruno)
+9.6  ALTERE Projeto3.main para ter so:
+        new Seeder().executar();
+        new LoginPresenter();
+     (Seeder ANTES da primeira tela, como a especificacao exige.)
+
+Compile (Shift+F11) e RODE (F6). Deve abrir o login centralizado.
+
+
+-------------------------------------------------------------------------------------
+FASE 10 - Roteiro de teste (cada linha cobre cenarios das US17 a US20)
+-------------------------------------------------------------------------------------
+
+[ ] Login abre centralizado, nao maximiza, so 2 campos e 2 botoes, senha com bolinhas.
+[ ] admin / admin123 entra. admin@pocdelivery.com / admin123 entra tambem (e-mail no mesmo campo).
+[ ] Usuario inexistente OU senha errada: mesma mensagem "Credenciais invalidas.", tela de login continua.
+[ ] diego com a senha certa: "Usuario desabilitado. Acesso negado."
+[ ] Entrar vazio: pede campos obrigatorios.  Fechar: encerra o programa.
+[ ] Tela principal: maximizada, mostra "Usuário: Administrador do Sistema (Administrador)", menus Operação / Dados /
+    Usuários, sem icones, sem Relatorios/Ajuda. Sair volta ao login centralizado.
+[ ] Entrando como fernanda (Atendente): NAO existe o menu Usuários; Dados existe.
+[ ] Entrando como anasouza (Cliente): nao existem Dados nem Usuários.
+[ ] Clientes: abrir; clicar na linha carrega o formulario e bloqueia; Novo mostra PRATA e total 0,00; Salvar
+    atualiza a tabela; Cancelar descarta; Editar + Cancelar volta aos dados anteriores; campo vazio e UF com 3 letras
+    mostram mensagem e nao alteram nada; Excluir pede confirmacao.
+[ ] Excluir Ana Souza: bloqueado (ha usuario associado, D6).
+[ ] Usuários como admin: Salvar com perfil Cliente sem cliente = mensagem; Incluir cliente abre Clientes ja em
+    inclusao e, ao fechar, o combo recarrega; perfil Atendente desabilita Cliente associado; senhas diferentes =
+    mensagem; nome de usuario repetido = mensagem; Mostrar/Ocultar funciona; senha exibida mascarada em visualizacao.
+[ ] Selecionar admin: Habilitar, Desabilitar e Excluir desabilitados. Selecionar fernanda: Desabilitar habilita;
+    clicar troca o status na tabela (sem cor); Habilitar volta.
+[ ] Excluir um usuario Cliente: o cliente continua na tela de Clientes.
+
+
+=====================================================================================
+PARTE B - PORTAR PRODUTOS / CATEGORIAS / HISTORICO / CALCULO (do projeto2)
+=====================================================================================
+(A Mudanca #1 diz que esses fluxos continuam valendo. Faca so depois da PARTE A funcionando.)
+
+B1.  COPIE para projeto3/src/main/java/br/ufes/model:  Categoria.java, Produto.java, HistoricoPreco.java  (sem mexer).
+B2.  COPIE para repository:  ICategoriaRepository, CategoriaRepository, IProdutoRepository, ProdutoRepository,
+     IHistoricoPrecoRepository, HistoricoPrecoRepository.
+B3.  ALTERE as 3 implementacoes para Singleton (private construtor + getInstance), exatamente como na fase 3.
+     (Os construtores atuais criam as listas; mova isso para inicializacao do campo ou para o construtor privado.)
+B4.  COPIE para service:  CategoriaService, ProdutoService, CalculoPrecoService, ValidadorDatasService.
+B5.  ALTERE os construtores dos 3 services que recebem repositorios para SEM parametro, pegando os Singletons:
+        CategoriaService()    -> CategoriaRepository.getInstance(), ProdutoRepository.getInstance()
+        ProdutoService()      -> ProdutoRepository, CategoriaRepository, HistoricoPrecoRepository
+        CalculoPrecoService() -> ProdutoRepository, HistoricoPrecoRepository
+     (a assinatura continua usando as interfaces nos campos; so muda como sao obtidos)
+B6.  ADICIONE em ProdutoService o metodo  public List<HistoricoPreco> listarHistorico(Produto produto)
+     -> historicoRepository.listarPorProduto(produto)    (o ProdutoHistoricoPresenter usa em vez do repository)
+B7.  COPIE para view os pares .java + .form:  CategoriaView, ProdutoView, BuscaProdutoView, ProdutoHistoricoView,
+     CalculoMargemPrecoView.  (Copie os DOIS arquivos de cada tela.)
+B8.  COPIE para presenter:  CategoriaPresenter, ProdutoPresenter, BuscaProdutoPresenter, ProdutoHistoricoPresenter,
+     CalculoMargemPrecoPresenter.  E para state:  ProdutoState, InclusaoProdutoState, EdicaoProdutoState,
+     VisualizacaoProdutoState (as 4 do produto; NAO copie as 4 de categoria).
+
+B9.  LIMPE cada presenter copiado (uma linha de cada vez, compile a cada um):
+     - Troque o construtor por SEM parametro e instancie o service dentro:  produtoService = new ProdutoService()
+     - REMOVA todos os campos IXRepository do presenter e o import de repository (regra R2). Troque as chamadas:
+         repositoryProduto.listar()   -> produtoService.listar()
+         repositoryCategoria.listar() -> categoriaService.listar()   (crie  new CategoriaService()  em ProdutoPresenter)
+         historicoRepository.listarPorProduto(p) -> produtoService.listarHistorico(p)
+     - Troque cada bloco  new ActionListener() { ... try { x(); } catch ... }  por UMA linha:
+         TratadorDeAcao.ligar(view, view.getBtnX(), () -> x());
+       (para os que chamam modo.xxx(), use () -> modo.xxx())
+     - BuscaProdutoPresenter: abrir produto vira  new ProdutoPresenter()  e  .visualizar(produto) (sem repos).
+     - ProdutoHistoricoPresenter(Produto produto): construtor com SO o produto.
+
+B10. CategoriaPresenter passa a usar o State generico da fase 6:
+     - ALTERE a declaracao para  implements IModoTelaPresenter  e o campo  ModoTela modo.
+     - REMOVA os imports/usos de CategoriaState, EdicaoCategoriaState etc.
+     - FACA setModo(ModoTela) e inicie com  setModo(new VisualizacaoState(this)).
+     - CRIE incluir()  (le os campos e chama categoriaService.salvar(nome, percentual))
+     - CRIE atualizar() (categoriaService.editar(categoriaSelecionada, nome, percentual))
+     - CRIE excluirSelecionado()  (o corpo do excluir() atual: valida exclusao ANTES de perguntar, depois confirma)
+     - ligue os botoes: Novo -> modo.novo(); Editar -> modo.editar(); Excluir -> modo.excluir();
+       Salvar -> modo.salvar(); Cancelar -> modo.cancelar().
+     - o salvar() antigo que decidia "novo ou edicao" pelo getSelectedRow() == -1 SOME: quem decide agora e o State.
+     - guarde  Categoria categoriaSelecionada  (em vez de recalcular por indice a cada clique) e use a mesma
+       tecnica da fase 8C para a selecao da tabela (flag atualizandoTela).
+     CategoriaService nao muda.
+
+B11. SEEDER: copie para o Seeder do projeto3 os metodos criarCategoriasIniciais, criarProdutosIniciais,
+     buscarCategoria, adicionarProduto, criarHistoricoInicial do projeto2 e:
+     - troque os parametros de repositorio por  CategoriaRepository.getInstance() etc. dentro dos metodos
+     - FACA executar() chamar tambem criarCategoriasIniciais() e criarProdutosIniciais()
+       (historico inicial com LocalDate.now().minusDays(10), como a especificacao permite)
+
+B12. TELA PRINCIPAL: no TelaPrincipalPresenter.configuraView(), ADICIONE as ligacoes:
+        itemProdutos        -> new BuscaProdutoPresenter()        (Novo/Visualizar/Excluir ja estao la dentro)
+        itemCategorias      -> new CategoriaPresenter()
+        itemCalcularMargem  -> new CalculoMargemPrecoPresenter()
+     CalculoMargemPrecoPresenter: construtor sem parametro; listar produtos com produtoService.listar();
+     o calculo continua em CalculoPrecoService.
+
+B13. TESTE (US18, cenario 6): como admin e como atendente, abrir Dados > Produtos, Categorias e Operação > Calcular
+     margem de lucro e conferir o mesmo comportamento do projeto2 (intervalo de 10 dias, historico do mais recente
+     para o mais antigo, categoria com produto nao exclui).
+
+
+-------------------------------------------------------------------------------------
+APENDICE - se o professor cobrar Injecao de Dependencia (DIP/SOLID)
+-------------------------------------------------------------------------------------
+Os services guardam os repositorios em campos do tipo INTERFACE, entao ja respeitam "depender de abstracao".
+O que fica fixo e so QUEM entrega o repositorio. Se for cobrado, sem mudar o resto, ADICIONE em cada Service
+um SEGUNDO construtor que recebe as interfaces (2 linhas) e faca o construtor sem parametro chamar
+this(Repo.getInstance(), ...). Presenters continuam chamando new XService() sem parametro.
+Nao aplique isso nos Presenters: e la que estava o problema dos construtores gigantes.
